@@ -166,7 +166,7 @@ export default function SeasonDashboard() {
   }, [year, classId, sport]);
 
   return (
-    <div className="season-dashboard">
+    <div className="season-dashboard" aria-busy={loading}>
       <Seo
         title={`${year} ${getSeasonLabel(classId, sport)} Season Dashboard`}
         description={`Explore ${year} ${getSeasonLabel(classId, sport)} standings, stats, laps led, and championship progression on smxmuse.`}

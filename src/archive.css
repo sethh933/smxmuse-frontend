@@ -1,21 +1,83 @@
+/* Keep secondary links below the fold while the primary view is loading. */
+.page-container > [aria-busy="true"]:has(~ .archive-links),
+.page-container > [data-archive-preview]:has(~ .archive-links),
+.page-container > div:has(> [data-archive-preview]):has(~ .archive-links) {
+  min-height: calc(100svh - 60px);
+}
+
 .archive-links {
   box-sizing: border-box;
-  width: min(100%, 1100px);
-  margin: 1rem auto;
-  padding: clamp(.8rem, 3vw, 2rem);
-  background: #191919;
+  width: 100%;
+  margin: 1.25rem auto 2rem;
+  padding: 0 22px;
+  background:
+    radial-gradient(ellipse at top right, rgba(86,141,255,.08), transparent 45%),
+    linear-gradient(180deg, #202022, #121212);
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 18px;
   color: #fafafa;
-  border-radius: .75rem;
-  overflow-wrap: anywhere;
   text-align: left;
+  overflow-wrap: anywhere;
 }
-.race-initial-results section { overflow-x: auto; }
-.race-initial-results table { width: 100%; border-collapse: collapse; }
-.race-initial-results th, .race-initial-results td { padding: .5rem; border-bottom: 1px solid #444; }
-.race-initial-results a, .archive-links a { color: #a4d5ff; text-decoration: underline; }
-.archive-links details > div { display: flex; flex-wrap: wrap; gap: .6rem 1rem; }
-.archive-links summary { cursor: pointer; padding: .65rem 0; font-weight: 700; }
-.archive-links details + details { border-top: 1px solid #444; margin-top: .5rem; }
+.results-home + .archive-links { max-width: 800px; margin-top: 0; }
+.results-year-page + .archive-links { max-width: 860px; }
+.track-profile-page + .archive-links { max-width: 980px; }
+.archive-links summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  min-height: 54px;
+  font-size: .95rem;
+  font-weight: 600;
+}
+.archive-links summary::-webkit-details-marker { display: none; }
+.archive-links summary::after {
+  content: "+";
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(255,255,255,.07);
+  font-size: 1.15rem;
+  font-weight: 400;
+}
+.archive-links details[open] > summary::after { content: "−"; }
+.archive-links summary:hover::after { background: rgba(111,168,255,.23); }
+.archive-collection > summary { font-size: 1.12rem; min-height: 68px; }
+.archive-group summary span { color: #b5b9c0; font-size: .8rem; font-weight: 400; }
+.archive-sections > *, .archive-row + .archive-row { border-top: 1px solid rgba(255,255,255,.09); }
+.archive-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; padding: 16px 0; }
+.archive-kicker { color: #c0c5cc; font-size: .74rem; letter-spacing: .14em; text-transform: uppercase; }
+.archive-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.archive-group .archive-buttons { padding: 0 0 18px; }
+.archive-buttons a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 8px 14px;
+  border-radius: 9px;
+  border: 1px solid rgba(255,255,255,.13);
+  background: rgba(255,255,255,.055);
+  color: #f4f4f4;
+  font-size: .88rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.archive-buttons a:hover, .archive-buttons a:focus-visible {
+  background: rgba(111,168,255,.16);
+  border-color: rgba(111,168,255,.72);
+  color: white;
+}
+.archive-links :is(summary,a):focus-visible { outline: 2px solid #8abfff; outline-offset: 2px; }
+@media (max-width: 640px) {
+  .archive-links { padding: 0 14px; border-radius: 14px; }
+  .archive-row { align-items: flex-start; flex-direction: column; }
+  .archive-buttons a { min-height: 44px; }
+}
 a.rider-row, a.country-item, a.featured-rider-card { color: inherit; text-decoration: none; }
 a.year-button { display: inline-block; text-decoration: none; }
 
@@ -39,3 +101,5 @@ a.year-button { display: inline-block; text-decoration: none; }
   .results-year-page .schedule-location { margin-top: 4px; }
   .results-year-page .schedule-date { justify-self: end; text-align: right; white-space: nowrap; }
 }
+
+.results-home :is(.results-accordion, .year-row)[hidden] { display: none; }

@@ -41,7 +41,7 @@ export function buildArchiveLinks(pages) {
       add(path, "Schedule", results, year + " " + sportNames[code] + " results");
     }
     if (family !== "results" || !year) continue;
-    add("/results", sportNames[code] + " results", path, year);
+
     add(path, "Archive", "/results", "All seasons");
     for (const race of page.schedule || []) {
       const track = tracks.get(code + "/" + race.track);
@@ -73,8 +73,8 @@ export function buildArchiveLinks(pages) {
     }
   }
   for (const [code, name] of Object.entries(sportNames)) {
-    const latest = links["/results"]?.[name + " results"]?.[0];
-    if (latest) add("/", "Latest seasons", latest[0], latest[1] + " " + name);
+    const latest = [...pages.keys()].filter(path => path.startsWith("/results/" + code + "/")).sort().at(-1);
+    if (latest) add("/", "Latest seasons", latest, latest.split("/").at(-1) + " " + name);
   }
   return links;
 }

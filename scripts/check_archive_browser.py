@@ -15,6 +15,7 @@ FIXTURE = b"""<script>
 const originalFetch = window.fetch.bind(window);
 window.fetch = (url, options) => {
   if (String(url).startsWith("/archive-links/")) return originalFetch(url, options);
+  if (String(url).includes("/api/years?")) return Promise.resolve(Response.json([2026]));
   if (String(url).includes("/api/races?")) return new Promise(resolve => {
     window.finishSchedule = () => resolve(Response.json([{race_id:1,track_name:"Local test race",round:1,race_date:"2026-01-01"}]));
   });
@@ -82,6 +83,9 @@ def run(base):
             for path, selector in [
                 ("results/", ".results-home-hero"),
                 ("results/sx/2026/", ".results-year-hero"),
+                ("results/sx/2006/", ".results-year-hero"),
+                ("results/smx/2026/", ".results-year-hero"),
+                ("race/philadelphia-2024-1423/", ".race-hero"),
                 ("season/sx/2026/450/", ".season-dashboard-hero"),
                 ("race/fox-raceway-at-pala-2023-1/", ".race-hero"),
                 ("news/", ".notes-hero"),
@@ -113,6 +117,20 @@ def run(base):
                 assert elements(selector) and elements(selector)[0].is_displayed(), path
                 after = elements(selector)[0].rect["y"]
                 assert abs(after - before) < 2, (path, width, before, after)
+                assert driver.execute_script("return document.documentElement.scrollWidth <= innerWidth"), (width, path)
+                if path.startswith("race/"):
+                    assert not elements(".archive-links")
+                    assert elements(".race-quick-links a") and elements(".rider-stats .result-rider-identity")
+                if path == "results/sx/2006/":
+                    assert elements("a.schedule-row") and not elements(".archive-preview")
+                if path == "results/":
+                    assert elements('.archive-links a[href^="/track/"]')
+                    assert not elements('.archive-links a:not([href^="/track/"])')
+                    control = elements(".archive-collection > summary")[0]
+                    assert not elements(".archive-group")[0].is_displayed()
+                    control.click()
+                    assert elements(".archive-group")[0].is_displayed()
+                    control.click()
                 if "view=countries" in path:
                     assert not elements(".archive-links") and len(elements(".countries-grid")) == 1
             print("PASS: refresh before and after React at width", width, flush=True)
@@ -125,11 +143,15 @@ def run(base):
         wait.until(lambda d: "Local test race" in elements("a.schedule-row")[0].text)
         assert not elements(".archive-preview")
         assert len(elements("h1")) == 1
-        elements('.archive-links a[href="/results"]')[0].click()
-        wait.until(lambda d: elements('.archive-links a[href="/results/mx/2026"]'))
-        driver.execute_script("""document.querySelector('.archive-links a[href="/results/mx/2026"]').click()""")
+        driver.execute_script("""document.querySelector('.archive-links a[href="/results"]').click()""")
+        wait.until(lambda d: elements(".results-toggle-buttons button"))
+        elements(".results-toggle-buttons button")[1].click()
+        wait.until(lambda d: elements(".results-accordion:not([hidden]) .decade-header"))[0].click()
+        wait.until(lambda d: elements('a.year-button[href="/results/mx/2026"]'))[0].click()
         wait.until(lambda d: "/results/mx/2026" in d.current_url)
         assert not elements(".archive-preview")
+        wait.until(lambda d: elements('.archive-links a[href="/results"]'))
+        assert elements(".archive-links")[0].rect["y"] >= driver.execute_script("return innerHeight") - 60
         driver.get(base + "/race/fox-raceway-at-pala-2023-1/")
         wait.until(lambda d: not elements('.archive-preview nav[aria-label="Main"]'))
         assert elements(".race-initial-results table")[0].is_displayed()

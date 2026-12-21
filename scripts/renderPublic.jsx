@@ -1,4 +1,4 @@
-import { renderToStaticMarkup } from "react-dom/server";
+import { BrandMark, CountryFlag, ResultRider } from "../src/ResultIdentity.jsx";
 import { MemoryRouter, Routes, Route, Link } from "react-router-dom";
 import Navbar from "../src/Navbar.jsx";
 import LandingPage from "../src/LandingPage.jsx";
@@ -15,7 +15,7 @@ import RiderProfileLoading from "../src/RiderProfileLoading.jsx";
 import { NotesIndexPage, NotePostPage } from "../src/NotesPage.jsx";
 
 // API-backed pages retain these sections while the interactive tables load.
-function Race({page}) {
+function Race({page, groups, riders}) {
   return (
     <div className="race-page" style={{padding: 20}} data-archive-preview="">
       <section className="race-hero">
@@ -25,21 +25,34 @@ function Race({page}) {
           <div className="race-meta">{page.jsonLd?.startDate}</div>
         </div>
       </section>
+      <nav className="race-quick-links" aria-label="Race result sections">
+        {Object.entries(groups ?? {}).map(([title, links]) => links.map(([href, label]) =>
+          <Link key={href} to={href}>{title === "Season" ? "Season Results" : label}</Link>))}
+      </nav>
       <div className="race-initial-results">
         {page.resultSections?.map(section => (
           <section key={section.heading} data-result-class={section.heading.split(" ")[0]}>
-            <h2 className="section-header">{section.heading}</h2>
-            <table>
-              <thead><tr><th>Position</th><th>Rider</th><th>Brand</th>
-                {section.showMotos && <><th>Moto 1</th><th>Moto 2</th></>}
-              </tr></thead>
-              <tbody>{section.rows.map((row, index) => (
-                <tr key={index}>
-                  <td>{row.position}</td><td><Link to={row.riderHref}>{row.rider}</Link></td><td>{row.brand}</td>
-                  {section.showMotos && <><td>{row.moto1}</td><td>{row.moto2}</td></>}
-                </tr>
-              ))}</tbody>
-            </table>
+            <h3 className="class-header">{section.heading}</h3>
+            <div className="rider-table-wrapper">
+              <table className="rider-stats result-identity-table">
+                <thead><tr><th className="pos">Pos</th><th className="rider">Rider</th>
+                  <th className="result-country-col">Country</th><th className="result-brand-col">Brand</th>
+                  {section.showMotos && <><th>Moto 1</th><th>Moto 2</th></>}
+                </tr></thead>
+                <tbody>{section.rows.map((row, index) => {
+                  const id = row.riderHref.match(/(\d+)$/)?.[1];
+                  const rider = riders.get(id);
+                  return <tr key={index}>
+                    <td className="pos">{row.position}</td>
+                    <td className="rider"><ResultRider riderId={id} name={row.rider} imageUrl={rider?.ImageURL}
+                      country={rider?.Country} brand={row.brand} /></td>
+                    <td className="result-country-col"><CountryFlag country={rider?.Country} /></td>
+                    <td className="result-brand-col"><BrandMark brand={row.brand} /></td>
+                    {section.showMotos && <><td>{row.moto1}</td><td>{row.moto2}</td></>}
+                  </tr>;
+                })}</tbody>
+              </table>
+            </div>
           </section>
         ))}
       </div>
@@ -47,7 +60,7 @@ function Race({page}) {
   );
 }
 
-function content(page, snapshot) {
+function content(page, snapshot, groups, riders) {
   const path = page.path;
   if (path === "/") return <LandingPage initialPosts={snapshot.recent} />;
   if (path === "/about") return <AboutPage />;
@@ -58,7 +71,7 @@ function content(page, snapshot) {
   if (path === "/results") return <ResultsHome initialYears={snapshot.years} />;
   if (path.startsWith("/results/")) return <RoutePage pattern="/results/:sport/:year"><ResultsYear initialSchedule={snapshot.schedule} /></RoutePage>;
   if (path.startsWith("/season/")) return <RoutePage pattern="/season/:sport/:year/:classId"><SeasonDashboard /></RoutePage>;
-  if (path.startsWith("/race/")) return <Race page={page} />;
+  if (path.startsWith("/race/")) return <Race page={page} groups={groups} riders={riders} />;
   if (path.startsWith("/rider/")) return <RiderProfileLoading initialSnapshot={snapshot} riderId={snapshot.riderId} suffix={path.split("/")[3]} />;
   if (path === "/riders") return <CountriesPage initial={page.directory ? initialDirectory(JSON.parse(page.directory)) : {countries: page.countries, letters: [], groups: {}, featured: []}} />;
   if (path.startsWith("/riders/")) return (
@@ -82,13 +95,13 @@ function RoutePage({pattern, children}) {
   return <Routes><Route path={pattern} element={children} /></Routes>;
 }
 
-export function renderPublic(page, snapshot, groups) {
-  return renderToStaticMarkup(
+export function PublicPage({page, snapshot, groups, riders}) {
+  return (
     <MemoryRouter initialEntries={[page.path]}>
       <div className="app-wrapper" data-initial-layout="">
         <Navbar />
         <div className="page-container">
-          {content(page, snapshot)}
+          {content(page, snapshot, groups, riders)}
           <ArchiveNavigation initialGroups={groups} />
         </div>
       </div>

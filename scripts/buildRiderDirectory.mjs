@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { groupDirectory, letterFile, packLetter } from "../src/riderDirectory.js";
 
-export async function buildRiderDirectory(root, apiBase) {
+export async function buildRiderDirectory(root, apiBase, riders) {
   async function get(route) {
     const response = await fetch(apiBase + route, {signal: AbortSignal.timeout(20000)});
     if (!response.ok) throw new Error(route + " returned " + response.status);
@@ -15,6 +15,7 @@ export async function buildRiderDirectory(root, apiBase) {
       !Array.isArray(countries) || !Array.isArray(featured)) {
     throw new Error("Incomplete rider directory");
   }
+  for (const rider of index.riders) riders.set(String(rider.RiderID), rider);
   const groups = groupDirectory(index.riders);
   const letters = Object.keys(groups).sort();
   const directory = path.join(root, "rider-directory");

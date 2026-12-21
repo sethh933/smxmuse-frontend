@@ -3,14 +3,10 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import "./archive.css";
 
-const initial = typeof document === "undefined" ? null : document.querySelector("#archive-snapshot");
-const snapshot = initial && JSON.parse(initial.textContent);
+import { snapshot } from "./archiveSnapshot";
+
 const preview = typeof document === "undefined" ? null : document.querySelector("[data-archive-preview]");
 const requests = new Map();
-
-export function initialArchive(path) {
-  return snapshot?.path === path ? snapshot : null;
-}
 
 function routeKey(pathname) {
   return pathname.replace(/\/$/, "") || "/";
@@ -34,7 +30,7 @@ export function ArchiveLoading({children, resultsOnly = false, raceClass}) {
       }} />;
     }
   }
-  return children;
+  return resultsOnly ? children : <div aria-busy="true">{children}</div>;
 }
 
 export default function ArchiveNavigation({initialGroups}) {
@@ -42,7 +38,7 @@ export default function ArchiveNavigation({initialGroups}) {
   const [index, setIndex] = useState(null);
   const direct = path === snapshot?.path;
   const bucket = archiveBucket(path);
-  const eligible = path === "/" || /^\/(?:results|riders|track|season|race)(?:\/|$)/.test(path);
+  const eligible = path === "/" || /^\/(?:results|riders|track|season)(?:\/|$)/.test(path);
   useEffect(() => {
     if (direct || !eligible || index?.bucket === bucket) return;
     let active = true;
@@ -59,15 +55,34 @@ export default function ArchiveNavigation({initialGroups}) {
   }, [bucket, direct, eligible, index]);
 
   const groups = initialGroups ?? (direct ? snapshot.groups : index?.data[path]);
-  if (!groups) return null;
+  if (!groups || path.startsWith("/race/")) return null;
+  const entries = Object.entries(groups);
+  const size = entries.reduce((sum, [, links]) => sum + links.length, 0);
+  const directory = path === "/results" || path.startsWith("/riders/") || size > 12;
+  const heading = path === "/results" ? "Browse by track"
+    : path.startsWith("/riders/") ? "Rider directory"
+    : path.startsWith("/track/") ? "Past seasons" : "Related results";
+  const links = entries.map(([title, items]) => {
+    const buttons = <div className="archive-buttons">
+      {items.map(([href, label]) => <Link key={href} to={href}>{label}</Link>)}
+    </div>;
+    if (items.length > 12 || path === "/results") {
+      return <details className="archive-group" key={title}>
+        <summary>{title}<span>{items.length}</span></summary>
+        {buttons}
+      </details>;
+    }
+    return <div className="archive-row" key={title}>
+      <span className="archive-kicker">{title}</span>
+      {buttons}
+    </div>;
+  });
   return (
-    <nav className="archive-links" aria-label="Explore the archive">
-      {Object.entries(groups).map(([title, links]) => (
-        <details key={path + title} open={links.length <= 12}>
-          <summary>{title}</summary>
-          <div>{links.map(([href, label]) => <Link key={href} to={href}>{label}</Link>)}</div>
-        </details>
-      ))}
+    <nav key={path} className="archive-links" aria-label="Explore the archive">
+      {directory ? <details className="archive-collection">
+        <summary>{heading}</summary>
+        <div className="archive-sections">{links}</div>
+      </details> : links}
     </nav>
   );
 }

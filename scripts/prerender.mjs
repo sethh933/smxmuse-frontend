@@ -1,3 +1,5 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { buildRiderDirectory } from "./buildRiderDirectory.mjs";
 import { archiveBucket } from "../src/archiveBucket.js";
 import { checkBudget, verifyOutput } from "./deploymentBudget.mjs";
@@ -134,7 +136,7 @@ function renderPage(page) {
   const riderDirectory = page.directory
     ? `<script type="application/json" id="rider-directory">${page.directory}</script>`
     : "";
-  const html = renderPublic(page, data, groups);
+  const html = renderToStaticMarkup(createElement(PublicPage, {page, snapshot: data, groups, riders}));
   return removeSeoTags(sourceHtml)
     .replace("</head>", () => `    ${tags.join("\n    ")}\n  </head>`)
     .replace('<div id="root"></div>', () => `<div id="root">${html}</div>${snapshot}${riderDirectory}`);
@@ -163,6 +165,7 @@ function outputFileFor(routePath) {
 }
 
 let pages = fallbackPages;
+const riders = new Map();
 let stage = "baseline";
 async function loadPages() {
   const response = process.env.PRERENDER_MANIFEST_FILE
@@ -186,7 +189,7 @@ async function loadPages() {
   const directory = pages.find(page => page.path === "/riders");
   if (directory) {
     try {
-      directory.directory = await buildRiderDirectory(distRoot, apiBase);
+      directory.directory = await buildRiderDirectory(distRoot, apiBase, riders);
     } catch (error) {
       console.warn("Using live rider directory fallback:", error.message);
     }
@@ -232,8 +235,12 @@ const uniquePages = new Map(pages.map(page => [page.path, page]));
 const archiveLinks = buildArchiveLinks(uniquePages);
 const hub = uniquePages.get("/riders");
 hub.countries = pages.filter(page => page.path.startsWith("/riders/")).map(page => page.heading);
-uniquePages.get("/results").years = pages.filter(page => page.path.startsWith("/results/sx/"))
-  .map(page => Number(page.path.split("/").at(-1)));
+const years = {};
+for (const path of uniquePages.keys()) {
+  const match = path.match(/^\/results\/(sx|mx|smx|wmx)\/(\d{4})$/);
+  if (match) (years[match[1]] ??= []).push(Number(match[2]));
+}
+uniquePages.get("/results").years = years;
 const buckets = new Map();
 for (const [route, groups] of Object.entries(archiveLinks)) {
   const key = archiveBucket(route);
@@ -250,9 +257,9 @@ const renderer = await createServer({
   configFile: false, root: projectRoot, plugins: [react()],
   server: { middlewareMode: true, watch: null }, appType: "custom",
 });
-let renderPublic;
+let PublicPage;
 try {
-  ({renderPublic} = await renderer.ssrLoadModule("/scripts/renderPublic.jsx"));
+  ({PublicPage} = await renderer.ssrLoadModule("/scripts/renderPublic.jsx"));
   for (const page of uniquePages.values()) {
     const outputFile = outputFileFor(page.path);
     await mkdir(path.dirname(outputFile), { recursive: true });

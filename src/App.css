@@ -5881,21 +5881,6 @@ a.track-link:focus-visible {
     padding: 0;
   }
 
-  .results-year-schedule {
-    margin-left: -32px;
-    margin-right: -32px;
-  }
-
-  .results-year-schedule .results-year-section-heading {
-    padding: 0 32px;
-  }
-
-  .results-year-schedule .schedule-header,
-  .results-year-schedule .schedule-list {
-    padding-left: 32px;
-    padding-right: 32px;
-  }
-
   .schedule-header {
     display: grid;
     gap: 4px;

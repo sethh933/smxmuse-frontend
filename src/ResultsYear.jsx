@@ -1,4 +1,4 @@
-import { initialArchive } from "./ArchiveNavigation";
+import { initialArchive } from "./archiveSnapshot";
 import { useParams, Link } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { apiUrl } from "./api";
@@ -87,17 +87,8 @@ function SeasonSchedule({ sport, year, schedule }) {
     [champions, sport]
   );
 
-  if (loading) {
-    return (
-      <div className="page-container">
-        <h1>{pageHeading}</h1>
-        {failed ? <p role="alert">Live schedule unavailable. <a href={window.location.href}>Retry</a></p> : <p>Loading races...</p>}
-      </div>
-    );
-  }
-
   return (
-    <div className="schedule-container results-year-page">
+    <div className="schedule-container results-year-page" aria-busy={loading && !failed}>
       <Seo
         title={pageTitle}
         description={`Browse every round from the ${year} ${sportLabel} season, plus season champions and the full archive schedule.`}
@@ -115,6 +106,7 @@ function SeasonSchedule({ sport, year, schedule }) {
       </section>
 
       {failed && <p role="alert">Live schedule unavailable. <a href={window.location.href}>Retry</a></p>}
+      {loading && !failed && <p className="results-home-kicker" role="status">Loading races…</p>}
       {championCards.length > 0 && (
         <section className="results-year-champions">
           <div className="results-year-section-heading">
@@ -142,7 +134,7 @@ function SeasonSchedule({ sport, year, schedule }) {
         </section>
       )}
 
-      <section className="results-year-schedule">
+      {!loading && <section className="results-year-schedule">
         <div className="results-year-section-heading">
           <p className="results-home-kicker">Season schedule</p>
           <h2>Pick a round to view the full race page.</h2>
@@ -182,7 +174,7 @@ function SeasonSchedule({ sport, year, schedule }) {
             </Link>
           ))}
         </div>
-      </section>
+      </section>}
     </div>
   );
 }

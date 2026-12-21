@@ -1,4 +1,4 @@
-import { initialArchive } from "./ArchiveNavigation";
+import { initialArchive } from "./archiveSnapshot";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiUrl } from "./api";
@@ -6,13 +6,13 @@ import Seo from "./SiteSeo";
 
 export default function ResultsHome({initialYears}) {
   const [sport, setSport] = useState("sx");
-  const [years, setYears] = useState(() => initialYears ?? initialArchive("/results")?.years ?? []);
+  const [yearsBySport, setYearsBySport] = useState(() => initialYears ?? initialArchive("/results")?.years ?? {});
+  const years = yearsBySport[sport] ?? [];
   const [openDecade, setOpenDecade] = useState(null);
 
   function selectSport(next) {
     if (sport === next) return;
     setOpenDecade(null);
-    setYears([]);
     setSport(next);
   }
 
@@ -22,7 +22,7 @@ export default function ResultsHome({initialYears}) {
     fetch(apiUrl(`/api/years?sport_id=${sportId}`), {signal: controller.signal})
       .then(res => res.json())
       .then(data => {
-        if (!controller.signal.aborted && Array.isArray(data)) setYears(data);
+        if (!controller.signal.aborted && Array.isArray(data)) setYearsBySport(current => ({...current, [sport]: data}));
       })
       .catch(err => {
         if (!controller.signal.aborted) console.error(err);
@@ -30,30 +30,13 @@ export default function ResultsHome({initialYears}) {
     return () => controller.abort();
   }, [sport]);
 
-  // 🔥 Group years into decades
-  const groupedDecades = years.reduce((acc, year) => {
-    const decade = Math.floor(year / 10) * 10;
-
-    if (!acc[decade]) acc[decade] = [];
-    acc[decade].push(year);
-
-    return acc;
-  }, {});
-
-  const decades = Object.entries(groupedDecades)
-    .sort((a, b) => b[0] - a[0]) // newest decade first
-    .map(([decade, years]) => ({
-      label: `${decade}s`,
-      years: years.sort((a, b) => b - a)
-    }));
-
   const totalYears = years.length;
   const newestYear = years.length > 0 ? Math.max(...years) : null;
   const oldestYear = years.length > 0 ? Math.min(...years) : null;
   const sportLabel = sport === "sx" ? "Supercross" : sport === "mx" ? "Motocross" : sport === "smx" ? "SMX" : "WMX";
 
   return (
-    <div className="results-container results-home">
+    <div className="results-container results-home" aria-busy={!years.length}>
       <Seo
         title={`Race Results Archive - ${sportLabel}`}
         description={`Browse ${sportLabel} race results by decade and season, then jump into full round-by-round result pages.`}
@@ -116,7 +99,34 @@ export default function ResultsHome({initialYears}) {
         </div>
       </section>
 
-      <div className="accordion-wrapper results-accordion">
+      {Object.entries(yearsBySport).map(([code, seasons]) => (
+        <Decades key={code} sport={code} years={seasons} active={code === sport}
+          openDecade={openDecade} setOpenDecade={setOpenDecade} />
+      ))}
+    </div>
+  );
+}
+
+function Decades({sport, years, active, openDecade, setOpenDecade}) {
+  // 🔥 Group years into decades
+  const groupedDecades = years.reduce((acc, year) => {
+    const decade = Math.floor(year / 10) * 10;
+
+    if (!acc[decade]) acc[decade] = [];
+    acc[decade].push(year);
+
+    return acc;
+  }, {});
+
+  const decades = Object.entries(groupedDecades)
+    .sort((a, b) => b[0] - a[0]) // newest decade first
+    .map(([decade, years]) => ({
+      label: `${decade}s`,
+      years: years.sort((a, b) => b - a)
+    }));
+
+  return (
+      <div className="accordion-wrapper results-accordion" hidden={!active}>
         {decades.map((decade) => (
           <div
             key={decade.label}
@@ -139,8 +149,7 @@ export default function ResultsHome({initialYears}) {
               </span>
             </div>
 
-            {openDecade === decade.label && (
-              <div className="year-row">
+            <div className="year-row" hidden={openDecade !== decade.label}>
                 {decade.years.map((year) => (
                   <Link
                     key={year}
@@ -150,11 +159,9 @@ export default function ResultsHome({initialYears}) {
                     {year}
                   </Link>
                 ))}
-              </div>
-            )}
+            </div>
           </div>
         ))}
       </div>
-    </div>
   );
 }
