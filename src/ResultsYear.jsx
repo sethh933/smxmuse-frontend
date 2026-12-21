@@ -1,3 +1,4 @@
+import { ArchiveLoading } from "./ArchiveNavigation";
 import { useParams, Link } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { apiUrl } from "./api";
@@ -31,8 +32,11 @@ function getChampionLabel(sport, classId, coastId) {
 
 export default function ResultsYear() {
   const { sport, year } = useParams();
+  return <SeasonSchedule key={sport + "/" + year} sport={sport} year={year} />;
+}
 
-
+function SeasonSchedule({ sport, year }) {
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [races, setRaces] = useState([]);
   const [champions, setChampions] = useState([]);
@@ -50,28 +54,34 @@ export default function ResultsYear() {
     : `${year} ${sportLabel} Results`;
 
   useEffect(() => {
-    setLoading(true);
+    const controller = new AbortController();
+
+    async function rows(path) {
+      const response = await fetch(apiUrl(path), {signal: controller.signal});
+      if (!response.ok) throw new Error("Season request failed");
+      const data = await response.json();
+      if (!Array.isArray(data)) throw new Error("Invalid season response");
+      return data;
+    }
 
     Promise.all([
-      fetch(apiUrl(`/api/races?sport_id=${sportId}&year=${year}`)).then((res) => res.json()),
-      fetch(apiUrl(`/api/season-champions?sport_id=${sportId}&year=${year}`)).then((res) => res.json())
-    ])
-      .then(([raceData, championData]) => {
-        setRaces(raceData);
-        setChampions(championData);
-        setLoading(false);
-      })
-      .catch((err) => {
-        console.error(err);
-        setLoading(false);
-      });
+      rows(`/api/races?sport_id=${sportId}&year=${year}`),
+      rows(`/api/season-champions?sport_id=${sportId}&year=${year}`).catch(() => [])
+    ]).then(([raceData, championData]) => {
+      if (controller.signal.aborted) return;
+      setRaces(raceData);
+      setChampions(championData);
+      setLoading(false);
+    }).catch(() => {
+      if (!controller.signal.aborted) setFailed(true);
+    });
+    return () => controller.abort();
   }, [sportId, year]);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(max-width: 640px)");
     const handleChange = (event) => setIsMobileSchedule(event.matches);
 
-    setIsMobileSchedule(mediaQuery.matches);
 
     if (mediaQuery.addEventListener) {
       mediaQuery.addEventListener("change", handleChange);
@@ -93,10 +103,15 @@ export default function ResultsYear() {
 
   if (loading) {
     return (
-      <div className="page-container">
-        <h1>{pageHeading}</h1>
-        <p style={{ textAlign: "center" }}>Loading races...</p>
-      </div>
+      <>
+        <ArchiveLoading>
+          <div className="page-container">
+            <h1>{pageHeading}</h1>
+            {!failed && <p>Loading races...</p>}
+          </div>
+        </ArchiveLoading>
+        {failed && <p role="alert">Live schedule unavailable. <a href={window.location.href}>Retry</a></p>}
+      </>
     );
   }
 

@@ -1,3 +1,4 @@
+import { ArchiveLoading } from "./ArchiveNavigation";
 import { useRaceSection } from "./raceSections";
 import React, { useEffect, useState } from "react";
 import MXOverallsTable from "./MXOverallsTable";
@@ -5,6 +6,7 @@ import { apiUrl } from "./api";
 
 function MXOverallsSection({ raceId, classId, sportId = 2, onLoaded }) {
   const [overalls, setOveralls] = useState([]);
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const sectionId = useRaceSection(`results-${classId}`, !loading && Array.isArray(overalls) && overalls.length > 0);
 
@@ -21,6 +23,7 @@ function MXOverallsSection({ raceId, classId, sportId = 2, onLoaded }) {
 
     async function fetchOveralls() {
       setLoading(true);
+      setFailed(false);
 
       try {
         const res = await fetch(
@@ -41,6 +44,7 @@ function MXOverallsSection({ raceId, classId, sportId = 2, onLoaded }) {
       } catch (err) {
         if (!isCurrent) return;
 
+        setFailed(true);
         console.error("Failed to fetch MX overalls:", err);
         setLoading(false);
         onLoaded?.(classId);
@@ -54,7 +58,11 @@ function MXOverallsSection({ raceId, classId, sportId = 2, onLoaded }) {
     };
   }, [raceId, classId, sportId, onLoaded]);
 
-  if (loading) return <p>Loading Overalls...</p>;
+  if (loading || failed) return (
+    <ArchiveLoading resultsOnly raceClass={getClassName(classId)}>
+      <p>{failed ? "Overall results unavailable." : "Loading Overalls..."}</p>
+    </ArchiveLoading>
+  );
 
   return (
     <div id={sectionId} className="race-jump-target">

@@ -1,5 +1,6 @@
+import { ArchiveLoading } from "./ArchiveNavigation";
 import { useEffect, useState } from "react";
-import { useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { useParams, Link, useSearchParams } from "react-router-dom";
 import { apiUrl } from "./api";
 import Seo from "./SiteSeo";
 import { buildRiderPath, slugify } from "./seo";
@@ -62,15 +63,28 @@ const getCountryCode = (country) => {
 
 function CountryPage() {
   const { country } = useParams();
+  return <CountryDirectory key={country} country={country} />;
+}
+
+function CountryDirectory({ country }) {
   const [data, setData] = useState(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedLetter = searchParams.get("letter")?.toUpperCase() || null;
-  const navigate = useNavigate();
   
   useEffect(() => {
-    fetch(apiUrl(`/countries/${country}`))
-      .then(res => res.json())
-      .then(data => setData(data));
+    const controller = new AbortController();
+    fetch(apiUrl(`/countries/${encodeURIComponent(country)}`), {signal: controller.signal})
+      .then(res => {
+        if (!res.ok) throw new Error("Country request failed");
+        return res.json();
+      })
+      .then(data => {
+        if (!controller.signal.aborted && Array.isArray(data?.riders)) setData(data);
+      })
+      .catch(error => {
+        if (!controller.signal.aborted) console.error(error);
+      });
+    return () => controller.abort();
   }, [country]);
 
   useEffect(() => {
@@ -88,7 +102,7 @@ function CountryPage() {
     });
   }, [data, requestedLetter]);
 
-  if (!data) return <div>Loading...</div>;
+  if (!data) return <ArchiveLoading><div>Loading...</div></ArchiveLoading>;
 
   const isUSA = data.country === "United States";
 
@@ -104,14 +118,13 @@ function CountryPage() {
 const letters = Object.keys(groupedRiders).sort();
 const selectedLetter = isUSA && letters.includes(requestedLetter) ? requestedLetter : null;
 
-  function openRider(rider) {
+  function rememberScroll() {
     if (isUSA && selectedLetter) {
       sessionStorage.setItem(
         `country-riders-scroll:${data.country}:${selectedLetter}`,
         String(window.scrollY)
       );
     }
-    navigate(buildRiderPath(rider.RiderID, rider.FullName));
   }
 
   const code = getCountryCode(data.country);
@@ -173,10 +186,10 @@ const selectedLetter = isUSA && letters.includes(requestedLetter) ? requestedLet
 
       <div className="name-grid">
         {groupedRiders[selectedLetter]?.map(rider => (
-          <div
+          <Link
             key={rider.RiderID}
             className="rider-row rider-row-clickable"
-            onClick={() => openRider(rider)}
+            to={buildRiderPath(rider.RiderID, rider.FullName)} onClick={rememberScroll}
           >
             <img
               src={rider.ImageURL}
@@ -186,7 +199,7 @@ const selectedLetter = isUSA && letters.includes(requestedLetter) ? requestedLet
             <span className="country-rider-text">
               {rider.FullName}
             </span>
-          </div>
+          </Link>
         ))}
       </div>
     </>
@@ -196,10 +209,10 @@ const selectedLetter = isUSA && letters.includes(requestedLetter) ? requestedLet
   {!isUSA && (
     <div className="name-grid">
       {data.riders.map(rider => (
-        <div
+        <Link
           key={rider.RiderID}
           className="rider-row rider-row-clickable"
-          onClick={() => openRider(rider)}
+          to={buildRiderPath(rider.RiderID, rider.FullName)} onClick={rememberScroll}
         >
           <img
             src={rider.ImageURL}
@@ -209,7 +222,7 @@ const selectedLetter = isUSA && letters.includes(requestedLetter) ? requestedLet
           <span className="country-rider-text">
             {rider.FullName}
           </span>
-        </div>
+        </Link>
       ))}
     </div>
   )}

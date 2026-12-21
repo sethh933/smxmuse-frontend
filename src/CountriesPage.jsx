@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { apiUrl } from "./api";
 import Seo from "./SiteSeo";
 import { buildRiderPath } from "./seo";
@@ -60,7 +60,7 @@ const getCountryCode = (country) => {
   return map[country] || null;
 };
 
-function FeaturedRiders({ riders, navigate }) {
+function FeaturedRiders({ riders }) {
   const [isMobileFeaturedLayout, setIsMobileFeaturedLayout] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth <= 640 : false
   );
@@ -69,7 +69,6 @@ function FeaturedRiders({ riders, navigate }) {
     const mediaQuery = window.matchMedia("(max-width: 640px)");
     const handleChange = (event) => setIsMobileFeaturedLayout(event.matches);
 
-    setIsMobileFeaturedLayout(mediaQuery.matches);
 
     if (mediaQuery.addEventListener) {
       mediaQuery.addEventListener("change", handleChange);
@@ -98,11 +97,10 @@ function FeaturedRiders({ riders, navigate }) {
         }
       >
         {riders.map((rider) => (
-          <button
+          <Link
             key={rider.RiderID}
-            type="button"
             className="featured-rider-card"
-            onClick={() => navigate(buildRiderPath(rider.RiderID, rider.FullName))}
+            to={buildRiderPath(rider.RiderID, rider.FullName)}
           >
             <img
               src={rider.ImageURL}
@@ -110,7 +108,7 @@ function FeaturedRiders({ riders, navigate }) {
               className="featured-rider-image"
             />
             <span className="featured-rider-name">{rider.FullName}</span>
-          </button>
+          </Link>
         ))}
       </div>
     </section>
@@ -124,7 +122,6 @@ function CountriesPage() {
   const [allRiders, setAllRiders] = useState([]);
   const [featuredRiders, setFeaturedRiders] = useState([]);
   const [riderCount, setRiderCount] = useState(0);
-  const navigate = useNavigate();
 
   useEffect(() => {
     async function loadData() {
@@ -185,11 +182,10 @@ function CountriesPage() {
     setSearchParams({ letter });
   }
 
-  function openRider(rider) {
+  function rememberScroll() {
     if (selectedLetter) {
       sessionStorage.setItem(`riders-hub-scroll:${selectedLetter}`, String(window.scrollY));
     }
-    navigate(buildRiderPath(rider.RiderID, rider.FullName));
   }
 
   return (
@@ -223,7 +219,7 @@ function CountriesPage() {
       </div>
 
       {view === "lastname" && (
-        <FeaturedRiders riders={featuredRiders} navigate={navigate} />
+        <FeaturedRiders riders={featuredRiders} />
       )}
 
       {view === "lastname" ? (
@@ -251,10 +247,10 @@ function CountriesPage() {
 
               <div className="name-grid">
                 {groupedRiders[selectedLetter]?.map((rider) => (
-                  <div
+                  <Link
                     key={rider.RiderID}
                     className="rider-row rider-row-clickable"
-                    onClick={() => openRider(rider)}
+                    to={buildRiderPath(rider.RiderID, rider.FullName)} onClick={rememberScroll}
                   >
                     <img
                       src={rider.ImageURL}
@@ -264,7 +260,7 @@ function CountriesPage() {
                     <span className="country-rider-text">
                       {rider.FullName}
                     </span>
-                  </div>
+                  </Link>
                 ))}
               </div>
             </>
@@ -284,10 +280,10 @@ function CountriesPage() {
               const code = getCountryCode(country);
 
               return (
-                <div
+                <Link
                   key={country}
                   className="country-item"
-                      onClick={() => navigate(`/riders/${country}`)}
+                  to={`/riders/${encodeURIComponent(country)}`}
                 >
                   {code && (
                     <img
@@ -297,7 +293,7 @@ function CountriesPage() {
                     />
                   )}
                   <span>{country}</span>
-                </div>
+                </Link>
               );
             })}
           </div>

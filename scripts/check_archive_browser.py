@@ -1,0 +1,96 @@
+"""Smoke-test the production build in a temporary Firefox profile with delayed local API fixtures."""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from urllib.parse import unquote, urlsplit
+import mimetypes
+import os
+
+from selenium import webdriver
+from selenium.webdriver.firefox.service import Service
+from selenium.webdriver.support.ui import WebDriverWait
+
+ROOT = Path(__file__).resolve().parents[1] / "dist"
+FIXTURE = b"""<script>
+const originalFetch = window.fetch.bind(window);
+window.fetch = (url, options) => {
+  if (String(url).startsWith("/archive-links/")) return originalFetch(url, options);
+  if (String(url).includes("/api/races?")) return new Promise(resolve => {
+    window.finishSchedule = () => resolve(Response.json([{race_id:1,track_name:"Local test race",round:1,race_date:"2026-01-01"}]));
+  });
+  if (String(url).includes("/api/season-champions?")) return Promise.resolve(Response.json([]));
+  return new Promise(() => {});
+};
+</script>"""
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        file = (ROOT / unquote(urlsplit(self.path).path).lstrip("/")).resolve()
+        if file.is_dir():
+            file /= "index.html"
+        if not file.is_relative_to(ROOT) or not file.is_file():
+            self.send_error(404)
+            return
+        body = file.read_bytes()
+        if file.suffix == ".html":
+            body = body.replace(b"<head>", b"<head>" + FIXTURE, 1)
+        self.send_response(200)
+        self.send_header("Content-Type", {".js": "text/javascript", ".css": "text/css"}.get(
+            file.suffix, mimetypes.guess_type(file)[0] or "application/octet-stream"))
+        self.send_header("Content-Security-Policy", "default-src 'self' 'unsafe-inline' data:")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+def run(base):
+    options = webdriver.FirefoxOptions()
+    options.add_argument("-headless")
+    service = Service(executable_path=os.environ.get("GECKODRIVER"))
+    with webdriver.Firefox(service=service, options=options) as driver:
+        wait = WebDriverWait(driver, 10)
+        def elements(css):
+            return driver.find_elements("css selector", css)
+        driver.set_window_size(420, 880)
+        driver.get(base + "/results/sx/2026/")
+        wait.until(lambda d: d.execute_script("return !!window.finishSchedule"))
+        assert len(elements("h1")) == 1
+        assert elements(".archive-preview table")[0].is_displayed()
+        assert elements('.archive-links a[href^="/season/sx/2026/"]')
+        driver.execute_script("window.finishSchedule()")
+        wait.until(lambda d: elements("a.schedule-row"))
+        assert not elements(".archive-preview")
+        assert len(elements("h1")) == 1
+        elements('.archive-links a[href="/results"]')[0].click()
+        wait.until(lambda d: elements('.archive-links a[href="/results/mx/2026"]'))
+        driver.execute_script("""document.querySelector('.archive-links a[href="/results/mx/2026"]').click()""")
+        wait.until(lambda d: "/results/mx/2026" in d.current_url)
+        assert not elements(".archive-preview")
+        driver.get(base + "/race/fox-raceway-at-pala-2023-1/")
+        wait.until(lambda d: not elements('.archive-preview nav[aria-label="Main"]'))
+        assert elements(".archive-preview table")[0].is_displayed()
+        assert len(elements("h1")) == 1
+        driver.get(base + "/rider/jett-lawrence-1755/results/")
+        wait.until(lambda d: elements(".rider-profile-page table"))
+        assert elements("h1")[0].text.lower() == "jett lawrence"
+        assert elements("table tbody tr a[href^='/race/']")
+        assert elements('link[rel="canonical"]')[0].get_attribute("href") == "https://smxmuse.com/rider/jett-lawrence-1755/results"
+        assert driver.title == "Jett Lawrence Race Results & History | smxmuse"
+        driver.get(base + "/rider/jett-lawrence-1755/")
+        wait.until(lambda d: elements(".rider-profile-page table"))
+        assert driver.title == "Jett Lawrence Stats – Supercross & Motocross | smxmuse"
+        assert "Supercross:" in elements('meta[name="description"]')[0].get_attribute("content")
+        assert elements("h1")[0].text.lower() == "jett lawrence"
+        print("PASS: profile metadata, rider detail snapshot,  delayed schedule, live handoff, client navigation, stale preview guard and delayed race")
+
+
+if __name__ == "__main__":
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            run(f"http://127.0.0.1:{server.server_port}")
+        finally:
+            server.shutdown()

@@ -1,3 +1,5 @@
+import { riderMetadata } from "./riderMetadata";
+import RiderDetailPreview from "./RiderDetailPreview";
 import { Link, useLocation } from "react-router-dom";
 import RiderCareerOverview from "./RiderCareerOverview";
 import Seo from "./SiteSeo";
@@ -15,11 +17,10 @@ export default function RiderProfileLoading({ riderId, suffix = "", error, rider
   const name = snapshot?.heading || rider?.full_name;
   const path = snapshot?.path || (name ? buildRiderPath(riderId, name, suffix) : null);
   const profilePath = name ? buildRiderPath(riderId, name) : null;
-  const label = suffix === "points" ? "Points Standings History" : suffix === "results" ? "Career Results" : "Career Stats and Race Results";
+  const metadata = name && riderMetadata(name, suffix, snapshot?.careerOverview);
   return <section className="rider-profile-page rider-profile-hero" aria-busy={!error}>
     {name && <>
-      <Seo title={snapshot?.title || `${name} ${label}`}
-        description={snapshot?.description || `Explore ${name}'s ${label.toLowerCase()} on smxmuse.`}
+      <Seo {...metadata}
         path={path} canonical={path} image={snapshot?.image || rider?.image_url}
         type={snapshot?.type || "profile"} jsonLd={snapshot?.jsonLd} />
       <h1>{name}</h1>
@@ -28,6 +29,7 @@ export default function RiderProfileLoading({ riderId, suffix = "", error, rider
         <Link className="rider-nav-button" to={`${profilePath}/results`}>Career Results</Link>
         <Link className="rider-nav-button" to={`${profilePath}/points`}>Points Standings</Link>
       </nav>
+      <RiderDetailPreview detail={snapshot?.detail} />
       <RiderCareerOverview overview={snapshot?.careerOverview} />
     </>}
     {error ? <div role="alert">

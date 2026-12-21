@@ -1,3 +1,4 @@
+import { riderMetadata } from "./riderMetadata";
 import { riderRequest } from "./riderRequest";
 import useNumericRiderRedirect from "./useNumericRiderRedirect";
 import RiderProfileLoading from "./RiderProfileLoading";
@@ -151,8 +152,7 @@ export default function RiderResults() {
     <div className="rider-profile-page rider-results-page">
       {riderData && (
         <Seo
-          title={`${riderData.full_name} Career Results`}
-          description={`Browse ${riderData.full_name}'s race-by-race Supercross and Motocross career results, including track history and filtered event results.`}
+          {...riderMetadata(riderData.full_name, "results")}
           path={buildRiderPath(riderId, riderData.full_name, "results")}
           canonical={buildRiderPath(riderId, riderData.full_name, "results")}
           image={riderData.image_url}

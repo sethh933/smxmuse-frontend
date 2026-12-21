@@ -1,3 +1,10 @@
+import { archiveBucket } from "../src/archiveBucket.js";
+import { checkBudget, verifyOutput } from "./deploymentBudget.mjs";
+import { riderMetadata } from "../src/riderMetadata.js";
+import { addRedirectPreviews } from "./redirectPreviews.mjs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { buildArchiveLinks } from "./archiveLinks.mjs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -81,7 +88,10 @@ function renderPage(page) {
   const riderRoute = page.path.match(/^\/rider\/([^/]+)(?:\/(results|points))?$/);
   const riderId = riderRoute?.[1].match(/(\d+)$/)?.[1];
   const canonical = `${siteUrl}${page.path === "/" ? "/" : page.path}`;
-  const fullTitle = `${page.title} | smxmuse`;
+  const { title, description } = riderRoute
+    ? riderMetadata(page.heading, riderRoute[2], page.careerOverview)
+    : page;
+  const fullTitle = `${title} | smxmuse`;
   const image = page.image || `${siteUrl}/smxmuselogo.png`;
   const type = page.type || "website";
   const tags = [
@@ -89,19 +99,19 @@ function renderPage(page) {
       ? '<style data-prerender-style="true">.news-prerender-shell{display:block}</style>'
       : riderRoute
       ? '<style data-prerender-style="true">.seo-prerender-shell{max-width:1100px;margin:2rem auto;padding:2rem;text-align:center}.seo-prerender-shell nav a{margin:0 12px}</style>'
-      : '<style data-prerender-style="true">.seo-prerender-shell{display:none!important}</style>',
+      : "",
     `<title>${escapeHtml(fullTitle)}</title>`,
-    `<meta name="description" content="${escapeHtml(page.description)}" />`,
+    `<meta name="description" content="${escapeHtml(description)}" />`,
     '<meta name="robots" content="index,follow" />',
     `<link rel="canonical" href="${escapeHtml(canonical)}" />`,
     `<meta property="og:title" content="${escapeHtml(fullTitle)}" />`,
-    `<meta property="og:description" content="${escapeHtml(page.description)}" />`,
+    `<meta property="og:description" content="${escapeHtml(description)}" />`,
     `<meta property="og:type" content="${escapeHtml(type)}" />`,
     `<meta property="og:url" content="${escapeHtml(canonical)}" />`,
     `<meta property="og:image" content="${escapeHtml(image)}" />`,
     '<meta name="twitter:card" content="summary_large_image" />',
     `<meta name="twitter:title" content="${escapeHtml(fullTitle)}" />`,
-    `<meta name="twitter:description" content="${escapeHtml(page.description)}" />`,
+    `<meta name="twitter:description" content="${escapeHtml(description)}" />`,
     `<meta name="twitter:image" content="${escapeHtml(image)}" />`,
   ];
 
@@ -110,7 +120,7 @@ function renderPage(page) {
     tags.push(`<script type="application/ld+json" data-seo-jsonld="true">${json}</script>`);
   }
 
-  const heading = page.heading ? `<h1>${escapeHtml(page.heading)}</h1>` : "";
+  const heading = `<h1>${escapeHtml(page.heading || page.title)}</h1>`;
   const schedule = Array.isArray(page.schedule) && page.schedule.length > 0
     ? `<section><h2>Season Schedule, Results, and Winners</h2><table><thead><tr><th>Round</th><th>Track</th><th>Location</th><th>Date</th><th>Winners</th></tr></thead><tbody>${page.schedule.map((race) => `<tr><td>${escapeHtml(race.round)}</td><td><a href="${escapeHtml(race.href)}">${escapeHtml(race.track)}</a></td><td>${escapeHtml(race.location)}</td><td>${escapeHtml(race.date)}</td><td>${(race.winners || []).map((winner) => `<a href="${escapeHtml(winner.riderHref)}">${escapeHtml(winner.class)}: ${escapeHtml(winner.rider)}</a>`).join(", ")}</td></tr>`).join("")}</tbody></table></section>`
     : "";
@@ -123,7 +133,7 @@ function renderPage(page) {
             : "";
           return `<tr><td>${escapeHtml(row.position)}</td><td><a href="${escapeHtml(row.riderHref)}">${escapeHtml(row.rider)}</a></td><td>${escapeHtml(row.brand)}</td>${motoCells}</tr>`;
         }).join("");
-        return `<section><h2>${escapeHtml(section.heading)}</h2><table><thead><tr><th>Position</th><th>Rider</th><th>Brand</th>${motoHeadings}</tr></thead><tbody>${rows}</tbody></table></section>`;
+        return `<section data-result-class="${escapeHtml(section.heading.split(" ")[0])}"><h2>${escapeHtml(section.heading)}</h2><table><thead><tr><th>Position</th><th>Rider</th><th>Brand</th>${motoHeadings}</tr></thead><tbody>${rows}</tbody></table></section>`;
       }).join("")
     : "";
   const overview = Array.isArray(page.careerOverview) && page.careerOverview.length
@@ -133,17 +143,29 @@ function renderPage(page) {
   const riderLinks = riderRoute
     ? `<nav aria-label="Rider profile"><a href="${escapeHtml(riderBasePath)}">Career Stats</a><a href="${escapeHtml(riderBasePath)}/results">Career Results</a><a href="${escapeHtml(riderBasePath)}/points">Points Standings</a></nav>`
     : "";
+  const archive = !page.newsHtml && !riderRoute;
+  const groups = archiveLinks[page.path];
+  const directory = groups
+    ? `<nav class="archive-links" aria-label="Explore the archive">${Object.entries(groups).map(([title, links]) =>
+        `<details${links.length <= 12 ? " open" : ""}><summary>${escapeHtml(title)}</summary><div>${links.map(([href, label]) =>
+          `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`).join("")}</div></details>`).join("")}</nav>`
+    : "";
+  const navigation = archive
+    ? '<nav aria-label="Main"><a href="/">smxmuse</a><a href="/results">Race results</a><a href="/riders">Riders</a><a href="/leaderboards">Leaderboards</a><a href="/compare">Compare riders</a><a href="/news">News</a><a href="/about">About</a></nav>'
+    : "";
   const shell = page.newsHtml
     ? `<main class="news-prerender-shell" data-prerendered="true">${page.newsHtml}</main>`
-    : `<main class="seo-prerender-shell" data-prerendered="true">${heading}${page.careerOverview ? "" : `<p>${escapeHtml(page.body || page.description)}</p>`}${riderLinks}${overview}${schedule}${resultSections}</main>`;
+    : `<main class="seo-prerender-shell${archive ? " archive-preview" : ""}"${archive ? " data-archive-preview" : ""} data-prerendered="true">${navigation}${heading}${page.careerOverview ? "" : `<p>${escapeHtml(page.body || page.description)}</p>`}${riderLinks}${page.detailHtml || ""}${overview}${schedule}${resultSections}</main>`;
   const snapshot = page.newsSnapshot
     ? `<script type="application/json" id="news-snapshot">${JSON.stringify(page.newsSnapshot).replaceAll("<", "\\u003c")}</script>`
     : riderRoute
-    ? `<script type="application/json" id="rider-profile-snapshot">${JSON.stringify({riderId, heading: page.heading, path: page.path, careerOverview: page.careerOverview, title: page.title, description: page.description, image: page.image, type: page.type, jsonLd: page.jsonLd}).replaceAll("<", "\\u003c")}</script>`
+    ? `<script type="application/json" id="rider-profile-snapshot">${JSON.stringify({riderId, heading: page.heading, path: page.path, careerOverview: page.careerOverview, detail: page.detail, title, description, image: page.image, type: page.type, jsonLd: page.jsonLd}).replaceAll("<", "\\u003c")}</script>`
+    : archive
+    ? `<script type="application/json" id="archive-snapshot">${JSON.stringify({path: page.path, groups}).replaceAll("<", "\\u003c")}</script>`
     : "";
   return removeSeoTags(sourceHtml)
-    .replace("</head>", `    ${tags.join("\n    ")}\n  </head>`)
-    .replace('<div id="root"></div>', `<div id="root">${shell}</div>${snapshot}`);
+    .replace("</head>", () => `    ${tags.join("\n    ")}\n  </head>`)
+    .replace('<div id="root"></div>', () => `<div id="root">${shell}${directory}</div>${snapshot}`);
 
 }
 
@@ -158,7 +180,7 @@ function renderSpaShell() {
   // It intentionally has no canonical URL: React adds the route's real
   // canonical after it loads, instead of every fallback claiming to be home.
   return removeSeoTags(sourceHtml)
-    .replace("</head>", `    ${tags.join("\n    ")}\n  </head>`)
+    .replace("</head>", () => `    ${tags.join("\n    ")}\n  </head>`)
     .replace(/<div id="root">[\s\S]*?<\/div>/i, '<div id="root"></div>');
 }
 
@@ -169,8 +191,11 @@ function outputFileFor(routePath) {
 }
 
 let pages = fallbackPages;
+let stage = "baseline";
 if (process.env.PRERENDER_SKIP_DYNAMIC !== "1") {
-  const response = await fetch(`${apiBase}/seo/prerender.json`);
+  const response = process.env.PRERENDER_MANIFEST_FILE
+    ? new Response(await readFile(process.env.PRERENDER_MANIFEST_FILE))
+    : await fetch(`${apiBase}/seo/prerender.json`, {signal: AbortSignal.timeout(90000)});
   if (!response.ok) {
     throw new Error(`Prerender manifest request failed with ${response.status}: ${response.statusText}`);
   }
@@ -178,7 +203,10 @@ if (process.env.PRERENDER_SKIP_DYNAMIC !== "1") {
   if (!Array.isArray(manifest.pages) || manifest.pages.length === 0) {
     throw new Error("Prerender manifest did not contain any pages.");
   }
-  pages = manifest.pages;
+  stage = manifest.coverage || "baseline";
+  checkBudget(stage, manifest.pages.length, 0);
+  const config = JSON.parse(await readFile(path.join(distRoot, "staticwebapp.config.json"), "utf8"));
+  pages = await addRedirectPreviews(manifest.pages, config.routes, apiBase);
   if (pages.some(page => /^\/rider\/[^/]+$/.test(page.path) && !Array.isArray(page.careerOverview))) {
     throw new Error("Rider career summaries are missing from the API. Deploy the rider SEO backend before building this frontend.");
   }
@@ -197,6 +225,10 @@ if (process.env.PRERENDER_SKIP_DYNAMIC !== "1") {
     server: { middlewareMode: true, watch: null }, appType: "custom",
   });
   try {
+    const { default: RiderDetailPreview } = await renderer.ssrLoadModule("/src/RiderDetailPreview.jsx");
+    for (const page of pages) {
+      if (page.detail) page.detailHtml = renderToStaticMarkup(createElement(RiderDetailPreview, {detail: page.detail}));
+    }
     const { renderNews } = await renderer.ssrLoadModule("/scripts/renderNews.jsx");
     const listing = pages.find(page => page.path === "/news");
     if (!listing) throw new Error("News index missing from manifest");
@@ -227,6 +259,17 @@ if (process.env.PRERENDER_SKIP_DYNAMIC !== "1") {
 }
 
 const uniquePages = new Map(pages.map((page) => [page.path, page]));
+const archiveLinks = buildArchiveLinks(uniquePages);
+const buckets = new Map();
+for (const [route, groups] of Object.entries(archiveLinks)) {
+  const key = archiveBucket(route);
+  if (!buckets.has(key)) buckets.set(key, {});
+  buckets.get(key)[route] = groups;
+}
+await mkdir(path.join(distRoot, "archive-links"), {recursive: true});
+for (const [key, data] of buckets) {
+  await writeFile(path.join(distRoot, "archive-links", key + ".json"), JSON.stringify(data), "utf8");
+}
 await writeFile(path.join(distRoot, "spa-shell.html"), renderSpaShell(), "utf8");
 
 for (const page of uniquePages.values()) {
@@ -236,3 +279,6 @@ for (const page of uniquePages.values()) {
 }
 
 console.log(`Prerendered ${uniquePages.size.toLocaleString("en-US")} routes plus a neutral SPA fallback.`);
+
+await verifyOutput(distRoot, stage);
+if (process.env.PRERENDER_SKIP_DYNAMIC !== "1") await import("./checkArchive.mjs");

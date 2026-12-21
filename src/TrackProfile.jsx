@@ -1,3 +1,4 @@
+import { ArchiveLoading } from "./ArchiveNavigation";
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import "./App.css";
@@ -82,7 +83,7 @@ function TrackProfile() {
   }, [trackId, selection]);
 
   if (!data || !data.race_winners) {
-    return <div className="app-wrapper">Loading...</div>;
+    return <ArchiveLoading><div className="app-wrapper">Loading...</div></ArchiveLoading>;
   }
 
   const trackName = data?.race_winners?.[0]?.TrackName || "Track Profile";

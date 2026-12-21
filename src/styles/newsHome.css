@@ -29,3 +29,11 @@
   .news-featured-content { padding: 24px; }
   .news-search { width: 100%; }
 }
+
+.notes-post-header h1 a {
+  color: inherit;
+  font-weight: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: .05em;
+  text-underline-offset: .12em;
+}

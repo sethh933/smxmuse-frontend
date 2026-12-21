@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { apiUrl } from "./api";
 import Seo from "./SiteSeo";
 
@@ -7,20 +7,27 @@ export default function ResultsHome() {
   const [sport, setSport] = useState("sx");
   const [years, setYears] = useState([]);
   const [openDecade, setOpenDecade] = useState(null);
-  const navigate = useNavigate();
+
+  function selectSport(next) {
+    if (sport === next) return;
+    setOpenDecade(null);
+    setYears([]);
+    setSport(next);
+  }
 
   useEffect(() => {
-  const sportId = sport === "sx" ? 1 : sport === "mx" ? 2 : sport === "smx" ? 3 : 4;
-
-  fetch(apiUrl(`/api/years?sport_id=${sportId}`))
-    .then(res => res.json())
-    .then(data => setYears(data))
-    .catch(err => console.error(err));
-
-  // 🔥 Reset accordion when sport changes
-  setOpenDecade(null);
-
-}, [sport]);
+    const controller = new AbortController();
+    const sportId = {sx: 1, mx: 2, smx: 3, wmx: 4}[sport];
+    fetch(apiUrl(`/api/years?sport_id=${sportId}`), {signal: controller.signal})
+      .then(res => res.json())
+      .then(data => {
+        if (!controller.signal.aborted && Array.isArray(data)) setYears(data);
+      })
+      .catch(err => {
+        if (!controller.signal.aborted) console.error(err);
+      });
+    return () => controller.abort();
+  }, [sport]);
 
   // 🔥 Group years into decades
   const groupedDecades = years.reduce((acc, year) => {
@@ -61,28 +68,28 @@ export default function ResultsHome() {
         <div className="results-home-toolbar">
           <div className="toggle-buttons results-toggle-buttons">
             <button
-              onClick={() => setSport("sx")}
+              onClick={() => selectSport("sx")}
               className={sport === "sx" ? "active" : ""}
             >
               SX
             </button>
 
             <button
-              onClick={() => setSport("mx")}
+              onClick={() => selectSport("mx")}
               className={sport === "mx" ? "active" : ""}
             >
               MX
             </button>
 
             <button
-              onClick={() => setSport("smx")}
+              onClick={() => selectSport("smx")}
               className={sport === "smx" ? "active" : ""}
             >
               SMX
             </button>
 
             <button
-              onClick={() => setSport("wmx")}
+              onClick={() => selectSport("wmx")}
               className={sport === "wmx" ? "active" : ""}
             >
               WMX
@@ -134,13 +141,13 @@ export default function ResultsHome() {
             {openDecade === decade.label && (
               <div className="year-row">
                 {decade.years.map((year) => (
-                  <button
+                  <Link
                     key={year}
                     className="year-button"
-                    onClick={() => navigate(`/results/${sport}/${year}`)}
+                    to={`/results/${sport}/${year}`}
                   >
                     {year}
-                  </button>
+                  </Link>
                 ))}
               </div>
             )}

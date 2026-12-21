@@ -1,3 +1,4 @@
+import ArchiveNavigation, { ArchiveLoading } from "./ArchiveNavigation";
 import AdminSession from "./AdminSession";
 import { RaceSectionProvider } from "./RaceSectionAvailability";
 import { useRaceSections } from "./raceSections";
@@ -270,6 +271,7 @@ function RacePage() {
   const { raceid: raceParam } = useParams();
   const raceid = parseRaceId(raceParam);
   const [raceHeader, setRaceHeader] = useState(null);
+  const [mainReady, setMainReady] = useState(false);
   const [mainEvent450, setMainEvent450] = useState([]);
   const [mainEvent250, setMainEvent250] = useState([]);
   const [tripleCrownMains, setTripleCrownMains] = useState(null);
@@ -281,7 +283,7 @@ function RacePage() {
   useEffect(() => {
     fetch(apiUrl(`/api/race-header?raceid=${raceid}`))
       .then(res => res.json())
-      .then(data => setRaceHeader(data))
+      .then(data => { if (data?.SportID) setRaceHeader(data); })
       .catch(err => console.error(err));
   }, [raceid]);
 
@@ -303,9 +305,7 @@ classes.sort((a, b) => order[a] - order[b]);
     .catch(err => console.error(err));
 }, [raceHeader, raceid]);
 
-  useEffect(() => {
-    setLoadedOverallClasses(new Set());
-  }, [raceid, raceHeader?.SportID]);
+  // RacePageRouteWrapper remounts this page and its section state for each race ID.
 
   useEffect(() => {
     let cancelled = false;
@@ -349,8 +349,12 @@ classes.sort((a, b) => order[a] - order[b]);
     if (!raceHeader || raceHeader.SportID !== 1) return;
 
     fetch(apiUrl(`/api/race/main-event?raceid=${raceid}`))
-      .then(res => res.json())
+      .then(res => {
+        if (!res.ok) throw new Error("Main event request failed");
+        return res.json();
+      })
       .then(data => {
+        setMainReady(true);
         setMainEvent450(data.class450 || []);
         setMainEvent250(data.class250 || []);
       })
@@ -359,7 +363,6 @@ classes.sort((a, b) => order[a] - order[b]);
 
   useEffect(() => {
     if (!raceHeader || raceHeader.SportID !== 1 || raceHeader.TripleCrownID !== 1) {
-      setTripleCrownMains(null);
       return;
     }
 
@@ -369,7 +372,7 @@ classes.sort((a, b) => order[a] - order[b]);
       .catch(err => console.error(err));
   }, [raceHeader, raceid]);
 
-  if (!raceHeader) return <p>Loading...</p>;
+  if (!raceHeader) return <ArchiveLoading><p>Loading...</p></ArchiveLoading>;
 
   const isSX = raceHeader.SportID === 1;
   const isSMX = raceHeader.SportID === 3;
@@ -479,6 +482,7 @@ classes.sort((a, b) => order[a] - order[b]);
       {isSX ? (
         <>
           {/* SUPERcross */}
+          {!mainReady && <ArchiveLoading resultsOnly>{null}</ArchiveLoading>}
           <MainEventSection
             class450={mainEvent450}
             class250={mainEvent250}
@@ -508,6 +512,7 @@ classes.sort((a, b) => order[a] - order[b]);
         <>
           {/* MOTOcross / SMX */}
 
+{!mxClasses.length && <ArchiveLoading resultsOnly>{null}</ArchiveLoading>}
 {mxClasses.map(classId => (
   <MXOverallsSection
     key={`overall-${classId}`}
@@ -655,6 +660,7 @@ function App() {
             <Route path="/rider/:riderId/points" element={<RiderPointsRouteWrapper />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
+          <ArchiveNavigation />
         </div>
       </div>
     </BrowserRouter>

@@ -1,3 +1,4 @@
+import { riderMetadata } from "./riderMetadata";
 import { riderRequest } from "./riderRequest";
 import useNumericRiderRedirect from "./useNumericRiderRedirect";
 import RiderProfileLoading from "./RiderProfileLoading";
@@ -77,8 +78,7 @@ export default function RiderPoints() {
     <div className="rider-profile-page rider-points-page">
       {riderData && (
         <Seo
-          title={`${riderData.full_name} Points Standings History`}
-          description={`View ${riderData.full_name}'s Supercross, Motocross, SMX, and WMX championship finishes and points standings history on smxmuse.`}
+          {...riderMetadata(riderData.full_name, "points")}
           path={buildRiderPath(riderId, riderData.full_name, "points")}
           canonical={buildRiderPath(riderId, riderData.full_name, "points")}
           image={riderData.image_url}
@@ -166,6 +166,7 @@ export default function RiderPoints() {
       {/* TABLE */}
       <div className="rider-results-table-wrapper">
         <table className="rider-stats rider-points-table">
+          {!points.length && <caption>No championship points history is recorded for {riderData.full_name}.</caption>}
           <thead>
             <tr>
               <th className="year-col">Year</th>

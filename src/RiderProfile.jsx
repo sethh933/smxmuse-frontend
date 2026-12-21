@@ -1,3 +1,4 @@
+import { riderMetadata } from "./riderMetadata";
 import { riderRequest } from "./riderRequest";
 import useNumericRiderRedirect from "./useNumericRiderRedirect";
 import RiderCareerOverview from "./RiderCareerOverview";
@@ -263,8 +264,7 @@ const getLapsLedDisplay = (row, sport) => {
     <div className="rider-profile-page rider-career-page">
       {data?.rider && (
         <Seo
-          title={data.profileSeo?.title || `${data.rider.full_name} Career Stats and Race Results`}
-          description={data.profileSeo?.description || `Explore ${data.rider.full_name}'s career stats, results history, and championship history on smxmuse.`}
+          {...riderMetadata(data.rider.full_name, "", data.careerOverview)}
           path={buildRiderPath(riderId, data.rider.full_name)}
           canonical={buildRiderPath(riderId, data.rider.full_name)}
           image={data.rider.image_url}
