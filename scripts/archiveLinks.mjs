@@ -15,7 +15,10 @@ export function buildArchiveLinks(pages) {
     const [, family, code] = page.path.split("/");
     if (family === "riders" && code) {
       countries.set(page.heading, page.path);
-      add("/riders", "Countries", page.path, page.heading);
+      // The real Countries tab has the country links. Its API combines UK nations.
+      if (["England", "Scotland", "Wales"].includes(page.heading)) {
+        add("/riders/United%20Kingdom", "United Kingdom", page.path, page.heading);
+      }
       add(page.path, "Directory", "/riders", "All riders");
     }
     if (family === "track") {

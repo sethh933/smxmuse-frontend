@@ -116,12 +116,12 @@ function FeaturedRiders({ riders }) {
   );
 }
 
-function CountriesPage() {
+function CountriesPage({initial}) {
   const [searchParams, setSearchParams] = useSearchParams();
   const view = searchParams.get("view") === "countries" ? "countries" : "lastname";
   const requestedLetter = searchParams.get("letter")?.toUpperCase();
   const {countries, featured: featuredRiders, riderCount, letters, groups, selectedLetter, error, retry} =
-    useRiderDirectory(requestedLetter, view);
+    useRiderDirectory(requestedLetter, view, initial);
   const rows = groups[selectedLetter];
 
   useEffect(() => {
@@ -184,7 +184,7 @@ function CountriesPage() {
         <FeaturedRiders riders={featuredRiders} />
       )}
 
-      {view === "lastname" ? (
+      {view === "lastname" && (
         <section className="riders-panel">
           <div className="riders-panel-header">
             <h2>Browse by last name</h2>
@@ -234,8 +234,8 @@ function CountriesPage() {
             </div>
           )}
         </section>
-      ) : (
-        <section className="riders-panel">
+      )}
+      <section className="riders-panel" hidden={view !== "countries"}>
           <div className="riders-panel-header">
             <h2>Browse by country</h2>
             <p>Open a country page to get the same rider layout you already use on each nation page.</p>
@@ -264,8 +264,7 @@ function CountriesPage() {
               );
             })}
           </div>
-        </section>
-      )}
+      </section>
     </div>
   );
 }

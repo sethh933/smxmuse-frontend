@@ -35,7 +35,7 @@ class Handler(BaseHTTPRequestHandler):
         body = file.read_bytes()
         if file.suffix == ".html":
             body = body.replace(b"<head>", b"<head>" + FIXTURE, 1)
-            if file == ROOT / "index.html":
+            if file == ROOT / "index.html" or "freeze=1" in urlsplit(self.path).query:
                 # Freeze the first paint until the test explicitly starts React.
                 body = body.replace(b'<script type="module"', b'<script type="pending-module"')
         self.send_response(200)
@@ -78,14 +78,51 @@ def run(base):
             assert current.text == title
             assert current.rect == position, (position, current.rect)
             assert not elements(".archive-preview")
-        print("PASS: mobile and desktop refresh before and after React")
+            article = next((ROOT / "news").glob("*/index.html")).parent.name
+            for path, selector in [
+                ("results/", ".results-home-hero"),
+                ("results/sx/2026/", ".results-year-hero"),
+                ("season/sx/2026/450/", ".season-dashboard-hero"),
+                ("race/fox-raceway-at-pala-2023-1/", ".race-hero"),
+                ("news/", ".notes-hero"),
+                ("news/" + article + "/", ".notes-post-header"),
+                ("riders/", ".riders-hub-header"),
+                ("riders/?view=countries", ".countries-grid"),
+                ("riders/Australia/", ".country-header"),
+                ("track/MX/unadilla-mx-1/", ".track-profile-hero"),
+                ("about/", ".about-hero"),
+                ("leaderboards/", ".leaderboards-hero"),
+                ("compare/", "h1"),
+                ("rider/jett-lawrence-1755/", ".rider-profile-hero"),
+            ]:
+                url = base + "/" + path + ("&" if "?" in path else "?") + "freeze=1"
+                driver.get(url)
+                assert elements("[data-initial-layout]") and not elements(".archive-preview"), path
+                assert elements(".navbar")[0].is_displayed(), path
+                assert elements(selector) and elements(selector)[0].is_displayed(), path
+                before = elements(selector)[0].rect["y"]
+                if "view=countries" in path:
+                    assert not elements(".archive-links") and not elements(".name-grid")[0].is_displayed()
+                driver.execute_script("""
+                    const script = document.createElement("script");
+                    script.type = "module";
+                    script.src = document.querySelector('script[type="pending-module"]').src;
+                    document.head.appendChild(script);
+                """)
+                wait.until(lambda d: not elements("[data-initial-layout]"))
+                assert elements(selector) and elements(selector)[0].is_displayed(), path
+                after = elements(selector)[0].rect["y"]
+                assert abs(after - before) < 2, (path, width, before, after)
+                if "view=countries" in path:
+                    assert not elements(".archive-links") and len(elements(".countries-grid")) == 1
+            print("PASS: refresh before and after React at width", width, flush=True)
         driver.get(base + "/results/sx/2026/")
         wait.until(lambda d: d.execute_script("return !!window.finishSchedule"))
         assert len(elements("h1")) == 1
-        assert elements(".archive-preview table")[0].is_displayed()
+        assert elements("a.schedule-row")[0].is_displayed()
         assert elements('.archive-links a[href^="/season/sx/2026/"]')
         driver.execute_script("window.finishSchedule()")
-        wait.until(lambda d: elements("a.schedule-row"))
+        wait.until(lambda d: "Local test race" in elements("a.schedule-row")[0].text)
         assert not elements(".archive-preview")
         assert len(elements("h1")) == 1
         elements('.archive-links a[href="/results"]')[0].click()
@@ -95,7 +132,7 @@ def run(base):
         assert not elements(".archive-preview")
         driver.get(base + "/race/fox-raceway-at-pala-2023-1/")
         wait.until(lambda d: not elements('.archive-preview nav[aria-label="Main"]'))
-        assert elements(".archive-preview table")[0].is_displayed()
+        assert elements(".race-initial-results table")[0].is_displayed()
         assert len(elements("h1")) == 1
         driver.get(base + "/rider/jett-lawrence-1755/results/")
         wait.until(lambda d: elements(".rider-profile-page table"))

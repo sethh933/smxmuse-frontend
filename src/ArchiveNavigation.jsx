@@ -8,6 +8,10 @@ const snapshot = initial && JSON.parse(initial.textContent);
 const preview = typeof document === "undefined" ? null : document.querySelector("[data-archive-preview]");
 const requests = new Map();
 
+export function initialArchive(path) {
+  return snapshot?.path === path ? snapshot : null;
+}
+
 function routeKey(pathname) {
   return pathname.replace(/\/$/, "") || "/";
 }
@@ -21,12 +25,10 @@ export function ArchiveLoading({children, resultsOnly = false, raceClass}) {
           !raceClass || section.dataset.resultClass === String(raceClass))
       : [preview];
     if (nodes.length) {
-      return <div className={resultsOnly ? "archive-preview" : undefined} ref={node => {
+      return <div className={resultsOnly ? "race-initial-results" : undefined} ref={node => {
         if (!node || node.firstChild) return;
         for (const source of nodes) {
           const clone = source.cloneNode(true);
-          // The live site header has already mounted.
-          clone.querySelector('nav[aria-label="Main"]')?.remove();
           node.append(clone);
         }
       }} />;

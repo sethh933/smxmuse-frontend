@@ -1,11 +1,12 @@
+import { initialArchive } from "./ArchiveNavigation";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiUrl } from "./api";
 import Seo from "./SiteSeo";
 
-export default function ResultsHome() {
+export default function ResultsHome({initialYears}) {
   const [sport, setSport] = useState("sx");
-  const [years, setYears] = useState([]);
+  const [years, setYears] = useState(() => initialYears ?? initialArchive("/results")?.years ?? []);
   const [openDecade, setOpenDecade] = useState(null);
 
   function selectSport(next) {

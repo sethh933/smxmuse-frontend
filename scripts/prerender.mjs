@@ -3,8 +3,6 @@ import { archiveBucket } from "../src/archiveBucket.js";
 import { checkBudget, verifyOutput } from "./deploymentBudget.mjs";
 import { riderMetadata } from "../src/riderMetadata.js";
 import { addRedirectPreviews } from "./redirectPreviews.mjs";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { buildArchiveLinks } from "./archiveLinks.mjs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -96,11 +94,17 @@ function renderPage(page) {
   const image = page.image || `${siteUrl}/smxmuselogo.png`;
   const type = page.type || "website";
   const tags = [
-    page.newsHtml
-      ? '<style data-prerender-style="true">.news-prerender-shell{display:block}</style>'
-      : riderRoute
-      ? '<style data-prerender-style="true">.seo-prerender-shell{max-width:1100px;margin:2rem auto;padding:2rem;text-align:center}.seo-prerender-shell nav a{margin:0 12px}</style>'
-      : "",
+    // A single static URL serves several query-driven views. Select the correct
+    // tab before first paint. Rules only target the unmounted server markup.
+    page.path === "/riders" ? `<script>{
+      const params = new URLSearchParams(location.search);
+      if (params.get("view") === "countries") document.documentElement.dataset.riderView = "countries";
+      else if (params.has("letter") && params.get("letter").toUpperCase() !== "A") document.documentElement.dataset.riderView = "letter";
+    }</script>` : "",
+    page.path === "/news" ? `<script>{
+      const params = new URLSearchParams(location.search);
+      if (params.get("q") || params.get("type")) document.documentElement.dataset.filteredNews = "";
+    }</script>` : "",
     `<title>${escapeHtml(fullTitle)}</title>`,
     `<meta name="description" content="${escapeHtml(description)}" />`,
     '<meta name="robots" content="index,follow" />',
@@ -121,55 +125,19 @@ function renderPage(page) {
     tags.push(`<script type="application/ld+json" data-seo-jsonld="true">${json}</script>`);
   }
 
-  const heading = `<h1>${escapeHtml(page.heading || page.title)}</h1>`;
-  const schedule = Array.isArray(page.schedule) && page.schedule.length > 0
-    ? `<section><h2>Season Schedule, Results, and Winners</h2><table><thead><tr><th>Round</th><th>Track</th><th>Location</th><th>Date</th><th>Winners</th></tr></thead><tbody>${page.schedule.map((race) => `<tr><td>${escapeHtml(race.round)}</td><td><a href="${escapeHtml(race.href)}">${escapeHtml(race.track)}</a></td><td>${escapeHtml(race.location)}</td><td>${escapeHtml(race.date)}</td><td>${(race.winners || []).map((winner) => `<a href="${escapeHtml(winner.riderHref)}">${escapeHtml(winner.class)}: ${escapeHtml(winner.rider)}</a>`).join(", ")}</td></tr>`).join("")}</tbody></table></section>`
-    : "";
-  const resultSections = Array.isArray(page.resultSections)
-    ? page.resultSections.map((section) => {
-        const motoHeadings = section.showMotos ? "<th>Moto 1</th><th>Moto 2</th>" : "";
-        const rows = (section.rows || []).map((row) => {
-          const motoCells = section.showMotos
-            ? `<td>${escapeHtml(row.moto1 ?? "")}</td><td>${escapeHtml(row.moto2 ?? "")}</td>`
-            : "";
-          return `<tr><td>${escapeHtml(row.position)}</td><td><a href="${escapeHtml(row.riderHref)}">${escapeHtml(row.rider)}</a></td><td>${escapeHtml(row.brand)}</td>${motoCells}</tr>`;
-        }).join("");
-        return `<section data-result-class="${escapeHtml(section.heading.split(" ")[0])}"><h2>${escapeHtml(section.heading)}</h2><table><thead><tr><th>Position</th><th>Rider</th><th>Brand</th>${motoHeadings}</tr></thead><tbody>${rows}</tbody></table></section>`;
-      }).join("")
-    : "";
-  const overview = Array.isArray(page.careerOverview) && page.careerOverview.length
-    ? `<section class="rider-career-overview" aria-label="Career overview"><table class="career-overview-table"><caption>Career summary <span>· All classes</span></caption><thead><tr>${["Discipline", "Starts", "Wins", "Podiums", "Avg Finish"].map(label => `<th scope="col">${label}</th>`).join("")}</tr></thead><tbody>${page.careerOverview.map(row => `<tr><th scope="row" title="${escapeHtml(row.label)}">${escapeHtml(row.code)}</th>${[row.starts, row.wins, row.podiums].map(value => `<td>${value == null ? "—" : escapeHtml(Number(value).toLocaleString("en-US"))}</td>`).join("")}<td>${row.averageFinish == null ? "—" : escapeHtml(Number(row.averageFinish).toFixed(2))}</td></tr>`).join("")}</tbody></table><p class="career-overview-footnote">SX main events · MX, SMX &amp; WMX overalls</p></section>`
-    : "";
-  const riderBasePath = riderRoute ? `/rider/${riderRoute[1]}` : "";
-  const riderLinks = riderRoute
-    ? `<nav aria-label="Rider profile"><a href="${escapeHtml(riderBasePath)}">Career Stats</a><a href="${escapeHtml(riderBasePath)}/results">Career Results</a><a href="${escapeHtml(riderBasePath)}/points">Points Standings</a></nav>`
-    : "";
-  const archive = !page.newsHtml && !riderRoute;
   const groups = archiveLinks[page.path];
-  const directory = groups
-    ? `<nav class="archive-links" aria-label="Explore the archive">${Object.entries(groups).map(([title, links]) =>
-        `<details${links.length <= 12 ? " open" : ""}><summary>${escapeHtml(title)}</summary><div>${links.map(([href, label]) =>
-          `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`).join("")}</div></details>`).join("")}</nav>`
-    : "";
-  const navigation = archive
-    ? '<nav aria-label="Main"><a href="/">smxmuse</a><a href="/results">Race results</a><a href="/riders">Riders</a><a href="/leaderboards">Leaderboards</a><a href="/compare">Compare riders</a><a href="/news">News</a><a href="/about">About</a></nav>'
-    : "";
-  const shell = page.newsHtml
-    ? `<main class="news-prerender-shell" data-prerendered="true">${page.newsHtml}</main>`
-    : `<main class="seo-prerender-shell${archive ? " archive-preview" : ""}"${archive ? " data-archive-preview" : ""} data-prerendered="true">${navigation}${heading}${page.careerOverview ? "" : `<p>${escapeHtml(page.body || page.description)}</p>`}${riderLinks}${page.detailHtml || ""}${overview}${schedule}${resultSections}</main>`;
+  const id = page.newsSnapshot ? "news-snapshot" : riderRoute ? "rider-profile-snapshot" : "archive-snapshot";
+  const data = page.newsSnapshot ?? (riderRoute
+    ? {riderId, heading: page.heading, path: page.path, careerOverview: page.careerOverview, detail: page.detail, title, description, image: page.image, type: page.type, jsonLd: page.jsonLd}
+    : {path: page.path, groups, recent: page.recent, years: page.years, schedule: page.schedule});
+  const snapshot = `<script type="application/json" id="${id}">${JSON.stringify(data).replaceAll("<", "\\u003c")}</script>`;
   const riderDirectory = page.directory
     ? `<script type="application/json" id="rider-directory">${page.directory}</script>`
     : "";
-  const snapshot = page.newsSnapshot
-    ? `<script type="application/json" id="news-snapshot">${JSON.stringify(page.newsSnapshot).replaceAll("<", "\\u003c")}</script>`
-    : riderRoute
-    ? `<script type="application/json" id="rider-profile-snapshot">${JSON.stringify({riderId, heading: page.heading, path: page.path, careerOverview: page.careerOverview, detail: page.detail, title, description, image: page.image, type: page.type, jsonLd: page.jsonLd}).replaceAll("<", "\\u003c")}</script>`
-    : archive
-    ? `<script type="application/json" id="archive-snapshot">${JSON.stringify({path: page.path, groups, recent: page.home?.recent}).replaceAll("<", "\\u003c")}</script>`
-    : "";
+  const html = renderPublic(page, data, groups);
   return removeSeoTags(sourceHtml)
     .replace("</head>", () => `    ${tags.join("\n    ")}\n  </head>`)
-    .replace('<div id="root"></div>', () => `<div id="root">${page.home?.html ?? (shell + directory)}</div>${snapshot}${riderDirectory}`);
+    .replace('<div id="root"></div>', () => `<div id="root">${html}</div>${snapshot}${riderDirectory}`);
 
 }
 
@@ -196,7 +164,7 @@ function outputFileFor(routePath) {
 
 let pages = fallbackPages;
 let stage = "baseline";
-async function loadPages(renderer) {
+async function loadPages() {
   const response = process.env.PRERENDER_MANIFEST_FILE
     ? new Response(await readFile(process.env.PRERENDER_MANIFEST_FILE))
     : await fetch(`${apiBase}/seo/prerender.json`, {signal: AbortSignal.timeout(90000)});
@@ -234,15 +202,11 @@ async function loadPages(renderer) {
   const posts = await newsJson("/api/notes");
   if (!Array.isArray(posts)) throw new Error("Invalid published news listing");
 
-  const { default: RiderDetailPreview } = await renderer.ssrLoadModule("/src/RiderDetailPreview.jsx");
-  for (const page of pages) {
-    if (page.detail) page.detailHtml = renderToStaticMarkup(createElement(RiderDetailPreview, {detail: page.detail}));
-  }
-  const { renderNews } = await renderer.ssrLoadModule("/scripts/renderNews.jsx");
   const listing = pages.find(page => page.path === "/news");
   if (!listing) throw new Error("News index missing from manifest");
   listing.newsSnapshot = { posts };
-  listing.newsHtml = renderNews("/news", listing.newsSnapshot);
+  pages.find(page => page.path === "/").recent = posts.slice().sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 3).map(({slug, date, type, title, summary}) => ({slug, date, type, title, summary}));
   for (const summary of posts) {
     const post = await newsJson(`/api/notes/${encodeURIComponent(summary.slug)}`);
     if (post?.slug !== summary.slug || !post.title || !Array.isArray(post.body)) {
@@ -259,25 +223,17 @@ async function loadPages(renderer) {
       headline: post.title, description: page.description, datePublished: post.date,
       author: { "@type": "Organization", name: "smxmuse" }, url: `${siteUrl}${route}` };
     page.newsSnapshot = { post };
-    page.newsHtml = renderNews(route, page.newsSnapshot);
   }
   console.log(`Rendered ${posts.length} full news articles and the news index.`);
 }
 
-const renderer = await createServer({
-  configFile: false, root: projectRoot, plugins: [react()],
-  server: { middlewareMode: true, watch: null }, appType: "custom",
-});
-let uniquePages, archiveLinks;
-try {
-  if (process.env.PRERENDER_SKIP_DYNAMIC !== "1") await loadPages(renderer);
-  uniquePages = new Map(pages.map(page => [page.path, page]));
-  archiveLinks = buildArchiveLinks(uniquePages);
-  const { renderHome } = await renderer.ssrLoadModule("/scripts/renderHome.jsx");
-  uniquePages.get("/").home = renderHome(uniquePages.get("/news")?.newsSnapshot?.posts, archiveLinks["/"]);
-} finally {
-  await renderer.close();
-}
+if (process.env.PRERENDER_SKIP_DYNAMIC !== "1") await loadPages();
+const uniquePages = new Map(pages.map(page => [page.path, page]));
+const archiveLinks = buildArchiveLinks(uniquePages);
+const hub = uniquePages.get("/riders");
+hub.countries = pages.filter(page => page.path.startsWith("/riders/")).map(page => page.heading);
+uniquePages.get("/results").years = pages.filter(page => page.path.startsWith("/results/sx/"))
+  .map(page => Number(page.path.split("/").at(-1)));
 const buckets = new Map();
 for (const [route, groups] of Object.entries(archiveLinks)) {
   const key = archiveBucket(route);
@@ -290,10 +246,20 @@ for (const [key, data] of buckets) {
 }
 await writeFile(path.join(distRoot, "spa-shell.html"), renderSpaShell(), "utf8");
 
-for (const page of uniquePages.values()) {
-  const outputFile = outputFileFor(page.path);
-  await mkdir(path.dirname(outputFile), { recursive: true });
-  await writeFile(outputFile, renderPage(page), "utf8");
+const renderer = await createServer({
+  configFile: false, root: projectRoot, plugins: [react()],
+  server: { middlewareMode: true, watch: null }, appType: "custom",
+});
+let renderPublic;
+try {
+  ({renderPublic} = await renderer.ssrLoadModule("/scripts/renderPublic.jsx"));
+  for (const page of uniquePages.values()) {
+    const outputFile = outputFileFor(page.path);
+    await mkdir(path.dirname(outputFile), { recursive: true });
+    await writeFile(outputFile, renderPage(page), "utf8");
+  }
+} finally {
+  await renderer.close();
 }
 
 console.log(`Prerendered ${uniquePages.size.toLocaleString("en-US")} routes plus a neutral SPA fallback.`);

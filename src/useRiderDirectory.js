@@ -16,10 +16,14 @@ function update(data) {
   listeners.forEach(listener => listener());
 }
 
-function initialize(data) {
+export function initialDirectory(data) {
   if (!data.letters?.length || !data.built) throw new Error("Incomplete directory");
   const {first, ...directory} = data;
-  update({...directory, groups: {[data.letters[0]]: unpackLetter(first)}});
+  return {...directory, groups: {[data.letters[0]]: unpackLetter(first)}};
+}
+
+function initialize(data) {
+  update(initialDirectory(data));
 }
 
 const inline = typeof document !== "undefined" && document.getElementById("rider-directory");
@@ -81,8 +85,8 @@ export function prepareLetter(letter) {
   });
 }
 
-export function useRiderDirectory(requestedLetter, view) {
-  const directory = useSyncExternalStore(subscribe, read);
+export function useRiderDirectory(requestedLetter, view, initial) {
+  const directory = useSyncExternalStore(subscribe, read, () => initial ?? state);
   const selectedLetter = directory.letters.includes(requestedLetter)
     ? requestedLetter : directory.letters[0];
   useEffect(() => { prepareDirectory(); }, []);

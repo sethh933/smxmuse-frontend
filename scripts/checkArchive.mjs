@@ -13,7 +13,8 @@ for (const file of readdirSync(root, {recursive:true})) {
   if (path.basename(file) !== "index.html") continue;
   const html = read(file);
   const route = normalize("/" + path.dirname(file).replaceAll("\\", "/").replace(/^\.$/, ""));
-  assert(!html.includes(".seo-prerender-shell{display:none"), route);
+  assert(!html.includes("seo-prerender-shell") && !html.includes('class="archive-preview"'), route);
+  assert.equal((html.match(/class="navbar"/g) || []).length, 1, route);
   assert.equal((html.match(/<link rel="canonical"/g) || []).length, 1, route);
   const canonical = html.match(/<link rel="canonical" href="https:\/\/smxmuse.com([^"]+)"/)?.[1];
   assert.equal(normalize(canonical), route);

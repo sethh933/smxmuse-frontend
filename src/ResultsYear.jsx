@@ -1,4 +1,4 @@
-import { ArchiveLoading } from "./ArchiveNavigation";
+import { initialArchive } from "./ArchiveNavigation";
 import { useParams, Link } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { apiUrl } from "./api";
@@ -30,20 +30,20 @@ function getChampionLabel(sport, classId, coastId) {
   return "Champion";
 }
 
-export default function ResultsYear() {
+export default function ResultsYear({initialSchedule}) {
   const { sport, year } = useParams();
-  return <SeasonSchedule key={sport + "/" + year} sport={sport} year={year} />;
+  const schedule = initialSchedule ?? initialArchive(`/results/${sport}/${year}`)?.schedule;
+  return <SeasonSchedule schedule={schedule} key={sport + "/" + year} sport={sport} year={year} />;
 }
 
-function SeasonSchedule({ sport, year }) {
+function SeasonSchedule({ sport, year, schedule }) {
   const [failed, setFailed] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [races, setRaces] = useState([]);
+  const [loading, setLoading] = useState(!schedule?.length);
+  const [races, setRaces] = useState(() => (schedule ?? []).map(race => ({
+    race_id: race.raceId, track_name: race.track, race_date: race.date, round: race.round,
+    location: race.location, href: race.href,
+  })));
   const [champions, setChampions] = useState([]);
-  const [isMobileSchedule, setIsMobileSchedule] = useState(() =>
-    typeof window !== "undefined" ? window.innerWidth <= 640 : false
-  );
-
   const sportId = sport === "sx" ? 1 : sport === "mx" ? 2 : sport === "smx" ? 3 : 4;
   const sportLabel = sport === "sx" ? "Supercross" : sport === "mx" ? "Motocross" : sport === "smx" ? "SMX" : "WMX";
   const pageTitle = sport === "mx"
@@ -78,20 +78,6 @@ function SeasonSchedule({ sport, year }) {
     return () => controller.abort();
   }, [sportId, year]);
 
-  useEffect(() => {
-    const mediaQuery = window.matchMedia("(max-width: 640px)");
-    const handleChange = (event) => setIsMobileSchedule(event.matches);
-
-
-    if (mediaQuery.addEventListener) {
-      mediaQuery.addEventListener("change", handleChange);
-      return () => mediaQuery.removeEventListener("change", handleChange);
-    }
-
-    mediaQuery.addListener(handleChange);
-    return () => mediaQuery.removeListener(handleChange);
-  }, []);
-
   const championCards = useMemo(
     () =>
       champions.map((champion) => ({
@@ -103,15 +89,10 @@ function SeasonSchedule({ sport, year }) {
 
   if (loading) {
     return (
-      <>
-        <ArchiveLoading>
-          <div className="page-container">
-            <h1>{pageHeading}</h1>
-            {!failed && <p>Loading races...</p>}
-          </div>
-        </ArchiveLoading>
-        {failed && <p role="alert">Live schedule unavailable. <a href={window.location.href}>Retry</a></p>}
-      </>
+      <div className="page-container">
+        <h1>{pageHeading}</h1>
+        {failed ? <p role="alert">Live schedule unavailable. <a href={window.location.href}>Retry</a></p> : <p>Loading races...</p>}
+      </div>
     );
   }
 
@@ -133,6 +114,7 @@ function SeasonSchedule({ sport, year }) {
         </p>
       </section>
 
+      {failed && <p role="alert">Live schedule unavailable. <a href={window.location.href}>Retry</a></p>}
       {championCards.length > 0 && (
         <section className="results-year-champions">
           <div className="results-year-section-heading">
@@ -166,49 +148,31 @@ function SeasonSchedule({ sport, year }) {
           <h2>Pick a round to view the full race page.</h2>
         </div>
 
-        <div className={`schedule-header ${isMobileSchedule ? "schedule-header-mobile" : ""}`}>
-          {isMobileSchedule ? (
-            <>
-              <div>Round</div>
-              <div>Venue</div>
-              <div>Date</div>
-            </>
-          ) : (
-            <>
-              <div>Round</div>
-              <div>Track</div>
-              <div>Location</div>
-              <div>Date</div>
-            </>
-          )}
+        <div className="schedule-header">
+          <div>Round</div>
+          <div className="schedule-wide">Track</div>
+          <div className="schedule-wide">Location</div>
+          <div className="schedule-small">Venue</div>
+          <div>Date</div>
         </div>
 
         <div className="schedule-list">
           {races.map((race) => (
             <Link
               key={race.race_id}
-              className={`schedule-row ${isMobileSchedule ? "schedule-row-mobile" : ""}`}
-              to={buildRacePath(race.race_id, race.track_name, year, {
+              className="schedule-row"
+              to={race.href || buildRacePath(race.race_id, race.track_name, year, {
                 sportId,
                 city: race.city
               })}
             >
               <div className="schedule-round">{race.round}</div>
-              {isMobileSchedule ? (
-                <div className="schedule-venue">
-                  <div className="schedule-track">{race.track_name}</div>
-                  <div className="schedule-location">
-                    {race.city}, {race.state}
-                  </div>
+              <div className="schedule-venue">
+                <div className="schedule-track">{race.track_name}</div>
+                <div className="schedule-location">
+                  {race.location ?? [race.city, race.state].filter(Boolean).join(", ")}
                 </div>
-              ) : (
-                <>
-                  <div className="schedule-track">{race.track_name}</div>
-                  <div className="schedule-location">
-                    {race.city}, {race.state}
-                  </div>
-                </>
-              )}
+              </div>
               <div className="schedule-date">
                 {formatCalendarDate(race.race_date, {
                   month: "short",

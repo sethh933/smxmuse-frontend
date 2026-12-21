@@ -6,11 +6,11 @@ import Seo from "./SiteSeo";
 import { buildRiderPath } from "./seo";
 
 // Keep the build snapshot visible during loading and transient API failures.
-export default function RiderProfileLoading({ riderId, suffix = "", error, rider }) {
+export default function RiderProfileLoading({ riderId, suffix = "", error, rider, initialSnapshot }) {
   const location = useLocation();
-  let snapshot;
+  let snapshot = initialSnapshot;
   try {
-    snapshot = JSON.parse(document.getElementById("rider-profile-snapshot")?.textContent || "null");
+    snapshot ??= JSON.parse(document.getElementById("rider-profile-snapshot")?.textContent || "null");
   } catch { /* Client-side navigation may have no build snapshot. */ }
   if (String(snapshot?.riderId) !== String(riderId) ||
       snapshot?.path !== location.pathname.replace(/\/$/, "")) snapshot = null;

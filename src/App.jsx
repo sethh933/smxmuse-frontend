@@ -144,7 +144,7 @@ function RaceWeatherWidget({ raceHeader }) {
 }
 
 
-function LeaderboardsPage() {
+export function LeaderboardsPage() {
   const [sport, setSport] = useState("supercross");
   const [classId, setClassId] = useState(1);
   const [selectedRider, setSelectedRider] = useState(null);
