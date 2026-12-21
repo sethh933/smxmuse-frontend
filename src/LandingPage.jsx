@@ -17,8 +17,17 @@ import {
 } from "./supercrossOpeners";
 import "./styles/landingNews.css";
 
-function HomepageNews() {
-  const [posts, setPosts] = useState(getPublishedPosts);
+function readHomeNews() {
+  if (typeof document === "undefined") return getPublishedPosts();
+  try {
+    const snapshot = JSON.parse(document.getElementById("archive-snapshot")?.textContent || "null");
+    if (snapshot?.path === "/" && Array.isArray(snapshot.recent)) return snapshot.recent;
+  } catch { /* Use the local articles if the snapshot is invalid. */ }
+  return getPublishedPosts();
+}
+
+function HomepageNews({initialPosts}) {
+  const [posts, setPosts] = useState(() => initialPosts ?? readHomeNews());
   useEffect(() => {
     const controller = new AbortController();
     fetch(apiUrl("/api/notes"), { signal: controller.signal })
@@ -511,9 +520,9 @@ function ArchiveIntro({ className = "" }) {
   return (
     <div className={`landing-hero-copy landing-hero-copy-narrow ${className}`.trim()}>
       <p className="landing-kicker">Supercross and Motocross Archive</p>
-      <h2 className="landing-title landing-title-narrow">
+      <h1 className="landing-title landing-title-narrow">
         Everything in one place, from the latest gate drop to all-time history.
-      </h2>
+      </h1>
       <p className="landing-intro landing-intro-narrow">
         Smxmuse is built for race results, rider profiles, season dashboards, comparison tools,
         and all-time leaderboards without making you dig to find the newest story first.
@@ -688,7 +697,7 @@ function getOpenerPreviewYear() {
   return Number.isInteger(year) && year >= 1974 && year <= FINAL_OPENER_YEAR ? year : null;
 }
 
-export default function LandingPage() {
+export default function LandingPage({initialPosts}) {
   const [openerYear, setOpenerYear] = useState(getSupercrossOpenerYear);
   const previewYear = getOpenerPreviewYear();
   const displayedOpenerYear = previewYear ?? openerYear;
@@ -730,7 +739,7 @@ export default function LandingPage() {
         path="/"
       />
       <section className="landing-desktop-layout landing-news-layout">
-        <HomepageNews />
+        <HomepageNews initialPosts={initialPosts} />
         <div className="landing-narrow-results">
           {!displayedOpenerYear || (isFinalOpener && published)
             ? <RecentRaceResults />

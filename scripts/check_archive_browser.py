@@ -35,6 +35,9 @@ class Handler(BaseHTTPRequestHandler):
         body = file.read_bytes()
         if file.suffix == ".html":
             body = body.replace(b"<head>", b"<head>" + FIXTURE, 1)
+            if file == ROOT / "index.html":
+                # Freeze the first paint until the test explicitly starts React.
+                body = body.replace(b'<script type="module"', b'<script type="pending-module"')
         self.send_response(200)
         self.send_header("Content-Type", {".js": "text/javascript", ".css": "text/css"}.get(
             file.suffix, mimetypes.guess_type(file)[0] or "application/octet-stream"))
@@ -54,7 +57,28 @@ def run(base):
         wait = WebDriverWait(driver, 10)
         def elements(css):
             return driver.find_elements("css selector", css)
-        driver.set_window_size(420, 880)
+        for width in (1360, 420):
+            driver.set_window_size(width, 880)
+            driver.get(base + "/")
+            driver.refresh()
+            assert not elements(".archive-preview")
+            assert elements(".navbar")[0].is_displayed()
+            assert elements(".landing-news-panel")[0].is_displayed()
+            assert len(elements("h1")) == 1
+            lead = elements(".landing-news-lead h3")[0]
+            title, position = lead.text, lead.rect
+            driver.execute_script("""
+                const script = document.createElement("script");
+                script.type = "module";
+                script.src = document.querySelector('script[type="pending-module"]').src;
+                document.head.appendChild(script);
+            """)
+            wait.until(lambda d: elements(".affiliate-ad-impression"))
+            current = elements(".landing-news-lead h3")[0]
+            assert current.text == title
+            assert current.rect == position, (position, current.rect)
+            assert not elements(".archive-preview")
+        print("PASS: mobile and desktop refresh before and after React")
         driver.get(base + "/results/sx/2026/")
         wait.until(lambda d: d.execute_script("return !!window.finishSchedule"))
         assert len(elements("h1")) == 1

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { apiUrl } from "./api";
+import { prepareLetter, useRiderDirectory } from "./useRiderDirectory";
 import Seo from "./SiteSeo";
 import { buildRiderPath } from "./seo";
 
@@ -106,6 +106,7 @@ function FeaturedRiders({ riders }) {
               src={rider.ImageURL}
               alt={rider.FullName}
               className="featured-rider-image"
+              decoding="async"
             />
             <span className="featured-rider-name">{rider.FullName}</span>
           </Link>
@@ -118,65 +119,26 @@ function FeaturedRiders({ riders }) {
 function CountriesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const view = searchParams.get("view") === "countries" ? "countries" : "lastname";
-  const [countries, setCountries] = useState([]);
-  const [allRiders, setAllRiders] = useState([]);
-  const [featuredRiders, setFeaturedRiders] = useState([]);
-  const [riderCount, setRiderCount] = useState(0);
-
-  useEffect(() => {
-    async function loadData() {
-      try {
-        const [countriesRes, ridersRes, featuredRes] = await Promise.all([
-          fetch(apiUrl("/countries")),
-          fetch(apiUrl("/api/riders/index")),
-          fetch(apiUrl("/api/riders/featured"))
-        ]);
-
-        const countriesData = await countriesRes.json();
-        const ridersData = await ridersRes.json();
-        const featuredData = await featuredRes.json();
-
-        setCountries(countriesData);
-        setAllRiders(ridersData.riders || []);
-        setRiderCount(ridersData.riderCount || 0);
-        setFeaturedRiders(featuredData || []);
-      } catch (error) {
-        console.error("Failed to load riders hub:", error);
-      }
-    }
-
-    loadData();
-  }, []);
-
-  const groupedRiders = useMemo(() => {
-    return allRiders.reduce((acc, rider) => {
-      const letter = rider.Last?.[0]?.toUpperCase() || "#";
-
-      if (!acc[letter]) acc[letter] = [];
-      acc[letter].push(rider);
-
-      return acc;
-    }, {});
-  }, [allRiders]);
-
-  const letters = useMemo(() => Object.keys(groupedRiders).sort(), [groupedRiders]);
   const requestedLetter = searchParams.get("letter")?.toUpperCase();
-  const selectedLetter = letters.includes(requestedLetter) ? requestedLetter : (letters[0] || null);
+  const {countries, featured: featuredRiders, riderCount, letters, groups, selectedLetter, error, retry} =
+    useRiderDirectory(requestedLetter, view);
+  const rows = groups[selectedLetter];
 
   useEffect(() => {
-    if (!selectedLetter || !allRiders.length) return;
+    if (view !== "lastname" || !rows) return;
 
     const scrollKey = `riders-hub-scroll:${selectedLetter}`;
     const savedScroll = sessionStorage.getItem(scrollKey);
     if (savedScroll === null) return;
 
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
         window.scrollTo(0, Number(savedScroll));
         sessionStorage.removeItem(scrollKey);
       });
     });
-  }, [allRiders.length, selectedLetter]);
+    return () => cancelAnimationFrame(frame);
+  }, [rows, selectedLetter, view]);
 
   function selectLetter(letter) {
     setSearchParams({ letter });
@@ -197,7 +159,7 @@ function CountriesPage() {
       />
       <div className="riders-hub-header">
         <h1>Riders</h1>
-        <div className="rider-count">{riderCount.toLocaleString()} Riders</div>
+        <div className="rider-count">{riderCount == null ? "Loading riders…" : `${riderCount.toLocaleString()} Riders`}</div>
       </div>
 
       <div className="rider-nav riders-hub-nav">
@@ -234,6 +196,7 @@ function CountriesPage() {
               <span
                 key={letter}
                 className={`alphabet-letter ${selectedLetter === letter ? "active" : ""}`}
+                onMouseEnter={() => prepareLetter(letter)}
                 onClick={() => selectLetter(letter)}
               >
                 {letter}
@@ -241,12 +204,12 @@ function CountriesPage() {
             ))}
           </div>
 
-          {selectedLetter ? (
+          {rows ? (
             <>
               <div className="letter-header">{selectedLetter}</div>
 
               <div className="name-grid">
-                {groupedRiders[selectedLetter]?.map((rider) => (
+                {rows.map((rider) => (
                   <Link
                     key={rider.RiderID}
                     className="rider-row rider-row-clickable"
@@ -256,6 +219,7 @@ function CountriesPage() {
                       src={rider.ImageURL}
                       alt={rider.FullName}
                       className="rider-avatar"
+                      loading="lazy" decoding="async"
                     />
                     <span className="country-rider-text">
                       {rider.FullName}
@@ -265,7 +229,9 @@ function CountriesPage() {
               </div>
             </>
           ) : (
-            <div className="letter-placeholder">Select a letter to view riders.</div>
+            <div className="letter-placeholder" role="status">
+              {error ? <button type="button" onClick={retry}>Retry loading riders</button> : "Loading riders…"}
+            </div>
           )}
         </section>
       ) : (
@@ -290,6 +256,7 @@ function CountriesPage() {
                       src={`https://flagcdn.com/w40/${code}.png`}
                       alt={country}
                       className="country-flag"
+                      loading="lazy" decoding="async"
                     />
                   )}
                   <span>{country}</span>

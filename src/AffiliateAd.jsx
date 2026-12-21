@@ -28,14 +28,14 @@ function AffiliateAd() {
           onError={() => setCreativeAvailable(false)}
         />
       </a>
-      <img
+      {typeof window !== "undefined" && <img
         className="affiliate-ad-impression"
         src={IMPRESSION_URL}
         alt=""
         width="1"
         height="1"
         aria-hidden="true"
-      />
+      />}
     </aside>
   );
 }

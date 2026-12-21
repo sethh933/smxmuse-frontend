@@ -35,7 +35,7 @@ export function ArchiveLoading({children, resultsOnly = false, raceClass}) {
   return children;
 }
 
-export default function ArchiveNavigation() {
+export default function ArchiveNavigation({initialGroups}) {
   const path = routeKey(useLocation().pathname);
   const [index, setIndex] = useState(null);
   const direct = path === snapshot?.path;
@@ -56,7 +56,7 @@ export default function ArchiveNavigation() {
     return () => { active = false; };
   }, [bucket, direct, eligible, index]);
 
-  const groups = direct ? snapshot.groups : index?.data[path];
+  const groups = initialGroups ?? (direct ? snapshot.groups : index?.data[path]);
   if (!groups) return null;
   return (
     <nav className="archive-links" aria-label="Explore the archive">

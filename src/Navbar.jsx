@@ -1,3 +1,4 @@
+import { prepareDirectory } from "./useRiderDirectory";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import UnifiedSearch from "./UnifiedSearch";
@@ -12,7 +13,7 @@ function Navbar() {
   }, [location.pathname]);
 
   const navItems = [
-    { to: "/riders", label: "Riders" },
+    { to: "/riders", label: "Riders", prepare: prepareDirectory },
     { to: "/season", label: "Seasons" },
     { to: "/results", label: "Race Results" },
     { to: "/news", label: "News" },
@@ -37,7 +38,7 @@ function Navbar() {
 
           <div className="nav-links">
             {navItems.map((item) => (
-              <Link key={item.to} to={item.to}>
+              <Link key={item.to} to={item.to} onMouseEnter={item.prepare} onFocus={item.prepare}>
                 <span>{item.label}</span>
                 {item.badge && <span className="nav-new-badge">{item.badge}</span>}
               </Link>
@@ -79,6 +80,7 @@ function Navbar() {
                   key={item.to}
                   to={item.to}
                   className="nav-mobile-dropdown-link"
+                  onPointerDown={item.prepare}
                   onClick={() => setMobileMenuOpen(false)}
                 >
                   <span>{item.label}</span>

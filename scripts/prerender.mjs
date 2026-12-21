@@ -1,3 +1,4 @@
+import { buildRiderDirectory } from "./buildRiderDirectory.mjs";
 import { archiveBucket } from "../src/archiveBucket.js";
 import { checkBudget, verifyOutput } from "./deploymentBudget.mjs";
 import { riderMetadata } from "../src/riderMetadata.js";
@@ -156,16 +157,19 @@ function renderPage(page) {
   const shell = page.newsHtml
     ? `<main class="news-prerender-shell" data-prerendered="true">${page.newsHtml}</main>`
     : `<main class="seo-prerender-shell${archive ? " archive-preview" : ""}"${archive ? " data-archive-preview" : ""} data-prerendered="true">${navigation}${heading}${page.careerOverview ? "" : `<p>${escapeHtml(page.body || page.description)}</p>`}${riderLinks}${page.detailHtml || ""}${overview}${schedule}${resultSections}</main>`;
+  const riderDirectory = page.directory
+    ? `<script type="application/json" id="rider-directory">${page.directory}</script>`
+    : "";
   const snapshot = page.newsSnapshot
     ? `<script type="application/json" id="news-snapshot">${JSON.stringify(page.newsSnapshot).replaceAll("<", "\\u003c")}</script>`
     : riderRoute
     ? `<script type="application/json" id="rider-profile-snapshot">${JSON.stringify({riderId, heading: page.heading, path: page.path, careerOverview: page.careerOverview, detail: page.detail, title, description, image: page.image, type: page.type, jsonLd: page.jsonLd}).replaceAll("<", "\\u003c")}</script>`
     : archive
-    ? `<script type="application/json" id="archive-snapshot">${JSON.stringify({path: page.path, groups}).replaceAll("<", "\\u003c")}</script>`
+    ? `<script type="application/json" id="archive-snapshot">${JSON.stringify({path: page.path, groups, recent: page.home?.recent}).replaceAll("<", "\\u003c")}</script>`
     : "";
   return removeSeoTags(sourceHtml)
     .replace("</head>", () => `    ${tags.join("\n    ")}\n  </head>`)
-    .replace('<div id="root"></div>', () => `<div id="root">${shell}${directory}</div>${snapshot}`);
+    .replace('<div id="root"></div>', () => `<div id="root">${page.home?.html ?? (shell + directory)}</div>${snapshot}${riderDirectory}`);
 
 }
 
@@ -192,7 +196,7 @@ function outputFileFor(routePath) {
 
 let pages = fallbackPages;
 let stage = "baseline";
-if (process.env.PRERENDER_SKIP_DYNAMIC !== "1") {
+async function loadPages(renderer) {
   const response = process.env.PRERENDER_MANIFEST_FILE
     ? new Response(await readFile(process.env.PRERENDER_MANIFEST_FILE))
     : await fetch(`${apiBase}/seo/prerender.json`, {signal: AbortSignal.timeout(90000)});
@@ -211,6 +215,15 @@ if (process.env.PRERENDER_SKIP_DYNAMIC !== "1") {
     throw new Error("Rider career summaries are missing from the API. Deploy the rider SEO backend before building this frontend.");
   }
 
+  const directory = pages.find(page => page.path === "/riders");
+  if (directory) {
+    try {
+      directory.directory = await buildRiderDirectory(distRoot, apiBase);
+    } catch (error) {
+      console.warn("Using live rider directory fallback:", error.message);
+    }
+  }
+
   // Fail the release if published news cannot be fetched in full. A successful
   // deployment must never silently replace articles with summary-only shells.
   async function newsJson(route) {
@@ -220,46 +233,51 @@ if (process.env.PRERENDER_SKIP_DYNAMIC !== "1") {
   }
   const posts = await newsJson("/api/notes");
   if (!Array.isArray(posts)) throw new Error("Invalid published news listing");
-  const renderer = await createServer({
-    configFile: false, root: projectRoot, plugins: [react()],
-    server: { middlewareMode: true, watch: null }, appType: "custom",
-  });
-  try {
-    const { default: RiderDetailPreview } = await renderer.ssrLoadModule("/src/RiderDetailPreview.jsx");
-    for (const page of pages) {
-      if (page.detail) page.detailHtml = renderToStaticMarkup(createElement(RiderDetailPreview, {detail: page.detail}));
-    }
-    const { renderNews } = await renderer.ssrLoadModule("/scripts/renderNews.jsx");
-    const listing = pages.find(page => page.path === "/news");
-    if (!listing) throw new Error("News index missing from manifest");
-    listing.newsSnapshot = { posts };
-    listing.newsHtml = renderNews("/news", listing.newsSnapshot);
-    for (const summary of posts) {
-      const post = await newsJson(`/api/notes/${encodeURIComponent(summary.slug)}`);
-      if (post?.slug !== summary.slug || !post.title || !Array.isArray(post.body)) {
-        throw new Error(`Invalid full article: ${summary.slug}`);
-      }
-      const route = `/news/${post.slug}`;
-      let page = pages.find(page => page.path === route);
-      if (!page) { page = { path: route }; pages.push(page); }
-      page.title = post.title;
-      page.heading = post.title;
-      page.description = articlePlainText(post.summary || `Read ${post.title} on smxmuse.`);
-      page.type = "article";
-      page.jsonLd = { ...page.jsonLd, "@context": "https://schema.org", "@type": "BlogPosting",
-        headline: post.title, description: page.description, datePublished: post.date,
-        author: { "@type": "Organization", name: "smxmuse" }, url: `${siteUrl}${route}` };
-      page.newsSnapshot = { post };
-      page.newsHtml = renderNews(route, page.newsSnapshot);
-    }
-    console.log(`Rendered ${posts.length} full news articles and the news index.`);
-  } finally {
-    await renderer.close();
+
+  const { default: RiderDetailPreview } = await renderer.ssrLoadModule("/src/RiderDetailPreview.jsx");
+  for (const page of pages) {
+    if (page.detail) page.detailHtml = renderToStaticMarkup(createElement(RiderDetailPreview, {detail: page.detail}));
   }
+  const { renderNews } = await renderer.ssrLoadModule("/scripts/renderNews.jsx");
+  const listing = pages.find(page => page.path === "/news");
+  if (!listing) throw new Error("News index missing from manifest");
+  listing.newsSnapshot = { posts };
+  listing.newsHtml = renderNews("/news", listing.newsSnapshot);
+  for (const summary of posts) {
+    const post = await newsJson(`/api/notes/${encodeURIComponent(summary.slug)}`);
+    if (post?.slug !== summary.slug || !post.title || !Array.isArray(post.body)) {
+      throw new Error(`Invalid full article: ${summary.slug}`);
+    }
+    const route = `/news/${post.slug}`;
+    let page = pages.find(page => page.path === route);
+    if (!page) { page = { path: route }; pages.push(page); }
+    page.title = post.title;
+    page.heading = post.title;
+    page.description = articlePlainText(post.summary || `Read ${post.title} on smxmuse.`);
+    page.type = "article";
+    page.jsonLd = { ...page.jsonLd, "@context": "https://schema.org", "@type": "BlogPosting",
+      headline: post.title, description: page.description, datePublished: post.date,
+      author: { "@type": "Organization", name: "smxmuse" }, url: `${siteUrl}${route}` };
+    page.newsSnapshot = { post };
+    page.newsHtml = renderNews(route, page.newsSnapshot);
+  }
+  console.log(`Rendered ${posts.length} full news articles and the news index.`);
 }
 
-const uniquePages = new Map(pages.map((page) => [page.path, page]));
-const archiveLinks = buildArchiveLinks(uniquePages);
+const renderer = await createServer({
+  configFile: false, root: projectRoot, plugins: [react()],
+  server: { middlewareMode: true, watch: null }, appType: "custom",
+});
+let uniquePages, archiveLinks;
+try {
+  if (process.env.PRERENDER_SKIP_DYNAMIC !== "1") await loadPages(renderer);
+  uniquePages = new Map(pages.map(page => [page.path, page]));
+  archiveLinks = buildArchiveLinks(uniquePages);
+  const { renderHome } = await renderer.ssrLoadModule("/scripts/renderHome.jsx");
+  uniquePages.get("/").home = renderHome(uniquePages.get("/news")?.newsSnapshot?.posts, archiveLinks["/"]);
+} finally {
+  await renderer.close();
+}
 const buckets = new Map();
 for (const [route, groups] of Object.entries(archiveLinks)) {
   const key = archiveBucket(route);
