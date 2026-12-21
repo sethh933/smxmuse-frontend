@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { apiUrl } from "./api";
+import { adminFetch } from "./adminFetch";
 import Seo from "./SiteSeo";
 
 const CATEGORY_OPTIONS = [
@@ -75,7 +76,6 @@ function normalizeSectionsForForm(noteSections) {
 export default function NotesAdminPage() {
   const { slug } = useParams();
   const isEditing = Boolean(slug);
-  const [adminToken, setAdminToken] = useState(() => localStorage.getItem("smxmuseAdminToken") || "");
   const [category, setCategory] = useState("preRace");
   const [sport, setSport] = useState("Motocross");
   const [season, setSeason] = useState(2026);
@@ -100,25 +100,17 @@ export default function NotesAdminPage() {
   const hasWmxSection = sections.some((section) => section.kind === "wmx");
 
   useEffect(() => {
-    localStorage.setItem("smxmuseAdminToken", adminToken);
-  }, [adminToken]);
-
-  useEffect(() => {
     let cancelled = false;
 
     async function loadDraft() {
-      if (!isEditing || !adminToken) {
+      if (!isEditing) {
         return;
       }
 
       setLoadStatus("Loading draft...");
 
       try {
-        const response = await fetch(apiUrl(`/api/admin/notes/${slug}`), {
-          headers: {
-            "X-Admin-Token": adminToken
-          }
-        });
+        const response = await adminFetch(`/api/admin/notes/${slug}`);
         const data = await response.json();
 
         if (!response.ok) {
@@ -155,7 +147,7 @@ export default function NotesAdminPage() {
     return () => {
       cancelled = true;
     };
-  }, [adminToken, isEditing, slug]);
+  }, [isEditing, slug]);
 
   useEffect(() => {
     if (!isEditing && race && season && category) {
@@ -262,11 +254,10 @@ export default function NotesAdminPage() {
 
     try {
       const savePath = isEditing ? `/api/admin/notes/${slug}` : "/api/admin/notes";
-      const response = await fetch(apiUrl(savePath), {
+      const response = await adminFetch(savePath, {
         method: isEditing ? "PUT" : "POST",
         headers: {
-          "Content-Type": "application/json",
-          "X-Admin-Token": adminToken
+          "Content-Type": "application/json"
         },
         body: JSON.stringify(buildPayload(status))
       });
@@ -326,15 +317,6 @@ export default function NotesAdminPage() {
 
       <section className="notes-admin-panel">
         <div className="notes-admin-grid">
-          <label>
-            Admin Token
-            <input
-              type="password"
-              value={adminToken}
-              onChange={(event) => setAdminToken(event.target.value)}
-              placeholder="Required to save"
-            />
-          </label>
 
           <label>
             Category

@@ -8,7 +8,7 @@ import ArticleTextEditor from "./ArticleTextEditor";
 import ArticleTable from "./ArticleTable";
 import { parseArticleCsv } from "./articleCsv";
 import { moveArticleColumn } from "./articleColumns";
-import { apiUrl } from "./api";
+import { adminFetch } from "./adminFetch";
 import "./styles/generalArticle.css";
 
 const storageKey = "smxmuseGeneralArticlePrototypeV1";
@@ -35,12 +35,11 @@ function GeneralArticleEditor({ slug }) {
   const [errors, setErrors] = useState({});
   const [linkStatus, setLinkStatus] = useState("");
   const [resolving, setResolving] = useState(false);
-  const [adminToken, setAdminToken] = useState(() => localStorage.getItem("smxmuseAdminToken") || "");
   useEffect(() => {
-    if (!slug || !adminToken) return;
+    if (!slug) return;
     let cancelled = false;
-    fetch(apiUrl(`/api/admin/notes/${slug}`), { headers: { "X-Admin-Token": adminToken } })
-      .then(async (response) => { if (!response.ok) throw new Error("Could not load article. Check your token."); return response.json(); })
+    adminFetch(`/api/admin/notes/${slug}`)
+      .then(async (response) => { if (!response.ok) throw new Error("Could not load article. Try signing in again."); return response.json(); })
       .then((post) => {
         if (cancelled) return;
         if (!post || post.type !== "general") throw new Error("General article not found.");
@@ -48,21 +47,21 @@ function GeneralArticleEditor({ slug }) {
         setSavedSlug(slug); setLoaded(true); setStatus("Article loaded.");
       }).catch((error) => { if (!cancelled) setStatus(error.message); });
     return () => { cancelled = true; };
-  }, [slug, adminToken]);
+  }, [slug]);
   async function saveRemote(publicationStatus) {
     if (!draft.title.trim()) { setStatus("Enter an article title first."); return; }
     if (draft.instagramUrl && !instagramLink(draft.instagramUrl)) { setStatus("Use a valid Instagram URL."); return; }
     setBusy(true); setStatus("Saving article…");
     try {
-      const response = await fetch(apiUrl(savedSlug ? `/api/admin/notes/${savedSlug}` : "/api/admin/notes"), {
+      const response = await adminFetch(savedSlug ? `/api/admin/notes/${savedSlug}` : "/api/admin/notes", {
         method: savedSlug ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json", "X-Admin-Token": adminToken },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title: draft.title, category: "general", sport: "", season: null,
           publish_date: draft.date, summary: draft.summary, tags: draft.tags.split(",").map((tag) => tag.trim()).filter(Boolean),
           instagram_url: draft.instagramUrl || null, status: publicationStatus, blocks: draft.blocks, featured: Boolean(draft.featured) })
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Save failed. Check the article fields and admin token.");
+      if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Save failed. Check the article fields.");
       setSavedSlug(data.slug);
       setDraft((current) => ({ ...current, serverSlug: data.slug }));
       try { localStorage.setItem(storageKey, JSON.stringify({ ...draft, serverSlug: data.slug })); } catch { /* The server copy is already saved. */ }
@@ -105,8 +104,8 @@ function GeneralArticleEditor({ slug }) {
     setResolving(true); setLinkStatus("Checking names against the rider directory…");
     const text = [draft.title, draft.summary, ...draft.blocks.flatMap((block) => [block.heading, block.text, block.caption, ...block.rows.flat()])].join("\n");
     try {
-      const response = await fetch(apiUrl("/api/admin/article-preview/entities"), { method: "POST", headers: { "Content-Type": "application/json", "X-Admin-Token": adminToken }, body: JSON.stringify({ text }) });
-      if (!response.ok) throw new Error(response.status === 401 || response.status === 403 ? "Enter your admin token to check rider links." : "Rider lookup unavailable. Start the updated backend and try again.");
+      const response = await adminFetch("/api/admin/article-preview/entities", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+      if (!response.ok) throw new Error(response.status === 401 || response.status === 403 ? "Sign in again to check rider links." : "Rider lookup unavailable. Start the updated backend and try again.");
       const entities = await response.json();
       setDraft((current) => ({ ...current, entities })); setStatus("Unsaved changes");
       setLinkStatus(`${entities.riders.length} rider profiles detected. Preview the article to test the links.`);
@@ -129,7 +128,7 @@ function GeneralArticleEditor({ slug }) {
           update({ ...imported, serverSlug: "" }); setSavedSlug("");
         } catch (error) { setStatus(error.message); }
       }} /></label></div>
-      <div><button disabled={busy || !adminToken || !loaded} onClick={() => saveRemote("draft")}>Save to site</button><button disabled={busy || !adminToken || !loaded} onClick={() => saveRemote("published")}>Publish</button></div>
+      <div><button disabled={busy || !loaded} onClick={() => saveRemote("draft")}>Save to site</button><button disabled={busy || !loaded} onClick={() => saveRemote("published")}>Publish</button></div>
     </div>
     <p className="article-prototype-note">New articles start blank. Use Restore local draft to resume your last browser backup, or News admin to edit a post saved to the site.</p>
     {savedSlug && <Link to={`/admin/news/preview/${savedSlug}`}>View saved article</Link>}
@@ -161,7 +160,7 @@ function GeneralArticleEditor({ slug }) {
         </>}
       </section>)}
       <div className="article-add-block"><button onClick={() => update({ blocks: [...draft.blocks, newBlock("text")] })}>+ Text section</button><button onClick={() => update({ blocks: [...draft.blocks, newBlock("table")] })}>+ Data table</button><button onClick={() => update({ blocks: [...draft.blocks, newBlock("chart")] })}>+ Chart</button></div>
-      <section className="notes-admin-panel"><h2>Automatic profile links</h2><p>Check the whole article at once: summary, every text section and heading, table notes, and rider columns. Check again after adding names.</p><div className="article-import-actions"><label>Admin token<input type="password" value={adminToken} onChange={(event) => setAdminToken(event.target.value)} placeholder="Required for rider lookup only" /></label><button disabled={resolving || !adminToken} onClick={checkLinks}>{resolving ? "Checking…" : "Check rider links"}</button></div><p role="status">{linkStatus}</p>{unmatched.length > 0 && <details><summary>{unmatched.length} table names without a confirmed exact match</summary><p>{unmatched.join(", ")}</p><p>These names need review; unmatched names remain plain text.</p></details>}</section>
+      <section className="notes-admin-panel"><h2>Automatic profile links</h2><p>Check the whole article at once: summary, every text section and heading, table notes, and rider columns. Check again after adding names.</p><div className="article-import-actions"><button disabled={resolving} onClick={checkLinks}>{resolving ? "Checking…" : "Check rider links"}</button></div><p role="status">{linkStatus}</p>{unmatched.length > 0 && <details><summary>{unmatched.length} table names without a confirmed exact match</summary><p>{unmatched.join(", ")}</p><p>These names need review; unmatched names remain plain text.</p></details>}</section>
     </>}
   </div>;
 }

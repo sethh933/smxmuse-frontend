@@ -2,7 +2,7 @@ import GeneralArticleBody from "./GeneralArticleBody";
 import ArticleFormattedText from "./ArticleFormattedText";
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
-import { apiUrl } from "./api";
+import { adminFetch } from "./adminFetch";
 import { getPostTags, getPostTypeLabel } from "./contentPosts";
 import LinkedNoteText from "./LinkedNoteText";
 import Seo from "./SiteSeo";
@@ -82,26 +82,17 @@ function DetectedLinksPanel({ entities }) {
 }
 
 export function NotesAdminListPage() {
-  const [adminToken, setAdminToken] = useState(() => localStorage.getItem("smxmuseAdminToken") || "");
   const [status, setStatus] = useState("draft");
   const [notes, setNotes] = useState([]);
   const [loadStatus, setLoadStatus] = useState("");
   const [linkBackfillStatus, setLinkBackfillStatus] = useState("");
   const [deleteStatus, setDeleteStatus] = useState("");
 
-  useEffect(() => {
-    localStorage.setItem("smxmuseAdminToken", adminToken);
-  }, [adminToken]);
-
   async function loadNotes(nextStatus = status) {
     setLoadStatus("Loading notes...");
 
     try {
-      const response = await fetch(apiUrl(`/api/admin/notes?status=${nextStatus}`), {
-        headers: {
-          "X-Admin-Token": adminToken
-        }
-      });
+      const response = await adminFetch(`/api/admin/notes?status=${nextStatus}`);
 
       const data = await response.json();
 
@@ -118,9 +109,7 @@ export function NotesAdminListPage() {
   }
 
   useEffect(() => {
-    if (adminToken) {
-      loadNotes(status);
-    }
+    loadNotes(status);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -133,11 +122,8 @@ export function NotesAdminListPage() {
     setLinkBackfillStatus("Refreshing detected links...");
 
     try {
-      const response = await fetch(apiUrl("/api/admin/notes/backfill-entity-links"), {
-        method: "POST",
-        headers: {
-          "X-Admin-Token": adminToken
-        }
+      const response = await adminFetch("/api/admin/notes/backfill-entity-links", {
+        method: "POST"
       });
       const data = await response.json();
 
@@ -167,11 +153,8 @@ export function NotesAdminListPage() {
     setDeleteStatus("Deleting draft...");
 
     try {
-      const response = await fetch(apiUrl(`/api/admin/notes/${note.slug}`), {
-        method: "DELETE",
-        headers: {
-          "X-Admin-Token": adminToken
-        }
+      const response = await adminFetch(`/api/admin/notes/${note.slug}`, {
+        method: "DELETE"
       });
       const data = await response.json();
 
@@ -203,15 +186,6 @@ export function NotesAdminListPage() {
 
       <section className="notes-admin-panel">
         <div className="notes-admin-list-toolbar">
-          <label>
-            Admin Token
-            <input
-              type="password"
-              value={adminToken}
-              onChange={(event) => setAdminToken(event.target.value)}
-              placeholder="Required to load drafts"
-            />
-          </label>
 
           <div className="notes-admin-filter-buttons">
             <button
@@ -271,13 +245,8 @@ export function NotesAdminListPage() {
 
 export function NotesAdminPreviewPage() {
   const { slug } = useParams();
-  const [adminToken, setAdminToken] = useState(() => localStorage.getItem("smxmuseAdminToken") || "");
   const [note, setNote] = useState(null);
   const [loadStatus, setLoadStatus] = useState("Loading note...");
-
-  useEffect(() => {
-    localStorage.setItem("smxmuseAdminToken", adminToken);
-  }, [adminToken]);
 
   useEffect(() => {
     let cancelled = false;
@@ -286,11 +255,7 @@ export function NotesAdminPreviewPage() {
       setLoadStatus("Loading note...");
 
       try {
-        const response = await fetch(apiUrl(`/api/admin/notes/${slug}`), {
-          headers: {
-            "X-Admin-Token": adminToken
-          }
-        });
+        const response = await adminFetch(`/api/admin/notes/${slug}`);
         const data = await response.json();
 
         if (!response.ok) {
@@ -308,16 +273,12 @@ export function NotesAdminPreviewPage() {
       }
     }
 
-    if (adminToken) {
-      loadNote();
-    } else {
-      setLoadStatus("Enter your admin token to preview this draft.");
-    }
+    loadNote();
 
     return () => {
       cancelled = true;
     };
-  }, [adminToken, slug]);
+  }, [slug]);
 
   if (!note && loadStatus === "Note not found.") {
     return <Navigate to="/admin/news" replace />;
@@ -336,15 +297,7 @@ export function NotesAdminPreviewPage() {
 
       {!note ? (
         <section className="notes-empty-state">
-          <label>
-            Admin Token
-            <input
-              type="password"
-              value={adminToken}
-              onChange={(event) => setAdminToken(event.target.value)}
-              placeholder="Required to preview"
-            />
-          </label>
+
           <p>{loadStatus}</p>
         </section>
       ) : (

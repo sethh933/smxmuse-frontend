@@ -1,3 +1,4 @@
+import AdminSession from "./AdminSession";
 import { RaceSectionProvider } from "./RaceSectionAvailability";
 import { useRaceSections } from "./raceSections";
 import './App.css';
@@ -622,12 +623,14 @@ function App() {
           <Route path="/news/:slug" element={<NotePostPage />} />
           <Route path="/notes" element={<LegacyNoteRedirect />} />
           <Route path="/notes/:slug" element={<LegacyNoteRedirect />} />
-          <Route path="/admin/news" element={<NotesAdminListPage />} />
-          <Route path="/admin/news/preview/:slug" element={<NotesAdminPreviewPage />} />
-          <Route path="/admin/news/edit/:slug" element={<NotesAdminPage />} />
-          <Route path="/admin/news/new" element={<NotesAdminPage />} />
-          <Route path="/admin/news/general" element={<GeneralArticlePage />} />
-          <Route path="/admin/news/general/:slug" element={<GeneralArticlePage />} />
+          <Route element={<AdminSession />}>
+            <Route path="/admin/news" element={<NotesAdminListPage />} />
+            <Route path="/admin/news/preview/:slug" element={<NotesAdminPreviewPage />} />
+            <Route path="/admin/news/edit/:slug" element={<NotesAdminPage />} />
+            <Route path="/admin/news/new" element={<NotesAdminPage />} />
+            <Route path="/admin/news/general" element={<GeneralArticlePage />} />
+            <Route path="/admin/news/general/:slug" element={<GeneralArticlePage />} />
+          </Route>
           <Route path="/admin/notes" element={<Navigate to="/admin/news" replace />} />
           <Route path="/admin/notes/preview/:slug" element={<NavigateToAdminNews mode="preview" />} />
           <Route path="/admin/notes/edit/:slug" element={<NavigateToAdminNews mode="edit" />} />
