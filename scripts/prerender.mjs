@@ -1,3 +1,4 @@
+import { groupDirectory, packLetter } from "../src/riderDirectory.js";
 import { buildLegacyUrls } from "./legacyUrls.mjs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -21,7 +22,7 @@ const siteUrl = "https://smxmuse.com";
 const apiBase = (process.env.PRERENDER_API_URL || process.env.VITE_API_URL || "").replace(/\/+$/, "");
 
 if (!apiBase && process.env.PRERENDER_SKIP_DYNAMIC !== "1") {
-  throw new Error("Set VITE_API_URL or PRERENDER_API_URL so the build can load /seo/prerender.json.");
+  throw new Error("Set VITE_API_URL or PRERENDER_API_URL so the build can load /seo/archive.json.");
 }
 
 const fallbackPages = [
@@ -99,10 +100,10 @@ function renderPage(page) {
   const tags = [
     // A single static URL serves several query-driven views. Select the correct
     // tab before first paint. Rules only target the unmounted server markup.
-    page.path === "/riders" ? `<script>{
+    page.path === "/riders" || page.letter ? `<script>{
       const params = new URLSearchParams(location.search);
       if (params.get("view") === "countries") document.documentElement.dataset.riderView = "countries";
-      else if (params.has("letter") && params.get("letter").toUpperCase() !== "A") document.documentElement.dataset.riderView = "letter";
+      else if (params.has("letter") && params.get("letter").toUpperCase() !== "${page.letter || 'A'}") document.documentElement.dataset.riderView = "letter";
     }</script>` : "",
     page.path === "/news" ? `<script>{
       const params = new URLSearchParams(location.search);
@@ -171,7 +172,7 @@ let stage = "baseline";
 async function loadPages() {
   const response = process.env.PRERENDER_MANIFEST_FILE
     ? new Response(await readFile(process.env.PRERENDER_MANIFEST_FILE))
-    : await fetch(`${apiBase}/seo/prerender.json`, {signal: AbortSignal.timeout(90000)});
+    : await fetch(`${apiBase}/seo/archive.json`, {signal: AbortSignal.timeout(90000)});
   if (!response.ok) {
     throw new Error(`Prerender manifest request failed with ${response.status}: ${response.statusText}`);
   }
@@ -180,6 +181,18 @@ async function loadPages() {
     throw new Error("Prerender manifest did not contain any pages.");
   }
   stage = manifest.coverage || "baseline";
+  if (stage === "archive") {
+    const paths = new Set(manifest.pages.map(page => page.path));
+    const events = manifest.pages.flatMap(page => page.schedule || []);
+    if (!events.length || events.some(event => !paths.has(event.href))) {
+      throw new Error("Incomplete archive: every scheduled race must have its own page");
+    }
+    for (const section of ["points", "results"]) {
+      const tables = manifest.pages.filter(page =>
+        page.path.endsWith("/" + section) && page.detail?.rows?.length);
+      if (tables.length < 200) throw new Error("Incomplete rider previews: " + section);
+    }
+  }
   checkBudget(stage, manifest.pages.length, 0);
   const config = JSON.parse(await readFile(path.join(distRoot, "staticwebapp.config.json"), "utf8"));
   pages = await addRedirectPreviews(manifest.pages, config.routes, apiBase);
@@ -236,6 +249,22 @@ const uniquePages = new Map(pages.map(page => [page.path, page]));
 const archiveLinks = buildArchiveLinks(uniquePages);
 const hub = uniquePages.get("/riders");
 hub.countries = pages.filter(page => page.path.startsWith("/riders/")).map(page => page.heading);
+if (stage === "archive") {
+  if (!hub.directory || !riders.size) throw new Error("Missing directory data for letter routes");
+  const directory = JSON.parse(hub.directory);
+  const grouped = groupDirectory([...riders.values()]);
+  if (!directory.letters.length || directory.letters.some(letter => !/^[A-ZÖ]$/.test(letter))) {
+    throw new Error("Unexpected rider directory alphabet");
+  }
+  for (const letter of directory.letters) {
+    const path = "/riders/letter/" + (letter === "Ö" ? "oe" : letter.toLowerCase());
+    uniquePages.set(path, {
+      path, letter, heading: "Riders", title: "Riders by last name - " + letter,
+      description: "Browse smxmuse rider profiles with last names beginning with " + letter + ".",
+      directory: JSON.stringify({...directory, letter, first: packLetter(grouped[letter])}).replaceAll("<", "\\u003c"),
+    });
+  }
+}
 const years = {};
 for (const path of uniquePages.keys()) {
   const match = path.match(/^\/results\/(sx|mx|smx|wmx)\/(\d{4})$/);

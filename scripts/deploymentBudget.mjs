@@ -3,7 +3,7 @@ import path from "node:path";
 
 // Below Azure's 15,000 files and 250 MB single-environment Free limits.
 // Lower stage budgets prevent an unintended jump in directory count.
-const stages = { baseline: 2500, first: 3200, medium: 7000, full: 13500 };
+const stages = { archive: 6000, baseline: 2500, first: 3200, medium: 7000, full: 13500 };
 
 export function checkBudget(stage, files, bytes) {
   if (!Object.hasOwn(stages, stage)) throw new Error("Unknown coverage stage: " + stage);

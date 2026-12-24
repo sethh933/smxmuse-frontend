@@ -5046,7 +5046,7 @@ a.track-link:focus-visible {
 
 .featured-riders-grid {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--featured-count, 8), minmax(0, 1fr));
   gap: 14px;
   margin-top: 18px;
 }

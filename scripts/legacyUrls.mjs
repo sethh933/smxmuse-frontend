@@ -78,7 +78,7 @@ export async function buildLegacyUrls(root, pages, riders, apiBase) {
   const json = JSON.stringify(config);
   if (Buffer.byteLength(json) >= 20000) throw new Error("Redirect config exceeds deployment budget");
   const shell = await readFile(path.join(root, "spa-shell.html"), "utf8");
-  await writeFile(new URL("../redirect-api/generated.json", import.meta.url), JSON.stringify({destinations, shell}));
+  await writeFile(new URL("../redirect-api/generated.json", import.meta.url), JSON.stringify({destinations, shell, apiBase}));
   await writeFile(file, json);
   console.log("Legacy URL entries:", Object.keys(destinations).length, "config bytes:", Buffer.byteLength(json));
 }

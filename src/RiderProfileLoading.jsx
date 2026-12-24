@@ -14,6 +14,10 @@ export default function RiderProfileLoading({ riderId, suffix = "", error, rider
   } catch { /* Client-side navigation may have no build snapshot. */ }
   if (String(snapshot?.riderId) !== String(riderId) ||
       snapshot?.path !== location.pathname.replace(/\/$/, "")) snapshot = null;
+  if (error?.status === 404) return <section className="rider-profile-page rider-profile-hero">
+    <Seo title="Rider not found" path={location.pathname} robots="noindex,follow" />
+    <p role="alert">Rider not found. <Link to="/riders">Browse riders</Link></p>
+  </section>;
   const name = snapshot?.heading || rider?.full_name;
   const path = snapshot?.path || (name ? buildRiderPath(riderId, name, suffix) : null);
   const profilePath = name ? buildRiderPath(riderId, name) : null;

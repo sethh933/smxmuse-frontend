@@ -31,7 +31,7 @@ export function buildArchiveLinks(pages) {
   for (const page of pages.values()) {
     const {path, heading} = page;
     const [, family, code, year] = path.split("/");
-    if (family === "rider" && !year) {
+    if (family === "rider" && !year && !page.directoryOnly) {
       const country = countries.get(page.jsonLd?.nationality);
       add(country || "/riders", "Rider profiles", path, heading);
     }

@@ -38,7 +38,7 @@ export default function ArchiveNavigation({initialGroups}) {
   const [index, setIndex] = useState(null);
   const direct = path === snapshot?.path;
   const bucket = archiveBucket(path);
-  const eligible = path === "/" || /^\/(?:results|riders|track|season)(?:\/|$)/.test(path);
+  const eligible = path === "/" || (!path.startsWith("/riders/letter/") && /^\/(?:results|riders|track|season)(?:\/|$)/.test(path));
   useEffect(() => {
     if (direct || !eligible || index?.bucket === bucket) return;
     let active = true;

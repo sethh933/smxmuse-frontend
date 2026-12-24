@@ -25,7 +25,7 @@ export async function buildRiderDirectory(root, apiBase, riders) {
     built, letters, countries, featured, riderCount: index.riderCount,
     first: packLetter(groups[letters[0]]),
   };
-  for (const letter of letters.slice(1)) {
+  for (const letter of letters) {
     await writeFile(path.join(directory, letterFile(letter)), JSON.stringify({
       built, letter, ...packLetter(groups[letter])
     }));

@@ -14,6 +14,9 @@ ROOT = Path(__file__).resolve().parents[1] / "dist"
 FIXTURE = b"""<script>
 const originalFetch = window.fetch.bind(window);
 window.fetch = (url, options) => {
+  if (String(url).startsWith("/rider-directory/")) return originalFetch(url, options);
+  if (String(url).includes("999999999")) return Promise.resolve(Response.json({}, {status:404}));
+  if (String(url).includes("999999998")) return Promise.resolve(Response.json({}, {status:503}));
   if (String(url).startsWith("/archive-links/")) return originalFetch(url, options);
   if (String(url).includes("/api/years?")) return Promise.resolve(Response.json([2026]));
   if (String(url).includes("/api/races?")) return new Promise(resolve => {
@@ -30,6 +33,8 @@ class Handler(BaseHTTPRequestHandler):
         file = (ROOT / unquote(urlsplit(self.path).path).lstrip("/")).resolve()
         if file.is_dir():
             file /= "index.html"
+        if "missing-99999999" in file.name or "missing-99999999" in file.parent.name:
+            file = ROOT / "spa-shell.html"
         if not file.is_relative_to(ROOT) or not file.is_file():
             self.send_error(404)
             return
@@ -91,6 +96,9 @@ def run(base):
                 ("news/", ".notes-hero"),
                 ("news/" + article + "/", ".notes-post-header"),
                 ("riders/", ".riders-hub-header"),
+                ("riders/letter/l/", ".name-grid"),
+                ("race/anaheim-2005-973/", ".race-hero"),
+                ("rider/malcolm-stewart-2916/results/", ".career-overview-table"),
                 ("riders/?view=countries", ".countries-grid"),
                 ("riders/Australia/", ".country-header"),
                 ("track/MX/unadilla-mx-1/", ".track-profile-hero"),
@@ -133,7 +141,19 @@ def run(base):
                     control.click()
                 if "view=countries" in path:
                     assert not elements(".archive-links") and len(elements(".countries-grid")) == 1
+            driver.get(base + "/riders/letter/l/")
+            wait.until(lambda d: elements(".name-grid a[href='/rider/jett-lawrence-1755']"))
+            assert len(elements(".alphabet-nav a")) == 26
+            elements(".alphabet-nav a")[0].click()
+            wait.until(lambda d: elements(".letter-header") and elements(".letter-header")[0].text == "A")
+            driver.back()
+            wait.until(lambda d: elements(".letter-header") and elements(".letter-header")[0].text == "L")
             print("PASS: refresh before and after React at width", width, flush=True)
+        for path in ("race/missing-999999999", "rider/missing-999999999/results", "race/missing-999999998"):
+            driver.get(base + "/" + path)
+            wait.until(lambda d: elements('[role="alert"]'))
+            robots = elements('meta[name="robots"]')
+            assert ("noindex" in robots[0].get_attribute("content")) == ("999999999" in path)
         driver.get(base + "/results/sx/2026/")
         wait.until(lambda d: d.execute_script("return !!window.finishSchedule"))
         assert len(elements("h1")) == 1

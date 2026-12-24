@@ -53,3 +53,28 @@ test("built redirects keep canonical pages static and preserve rider tabs and fi
       assert.equal(request(invalid).body, archive.shell);
     }
   });
+
+test("missing IDs require confirmation, outages stay retryable, known redirects skip the API", async () => {
+  const { resolveRequest } = await import("../redirect-api/resolve.js");
+  const archive = { destinations: {"/race/12": "/race/example-2022-12"}, shell: "<html></html>", apiBase: "https://api.example" };
+  const request = path => ({method:"GET", headers:new Headers(), url:"https://smxmuse.com"+path});
+  let calls = 0;
+  const lookup = async url => {
+    calls++;
+    assert.equal(url,"https://api.example/seo/record/rider/999");
+    return Response.json({exists:false});
+  };
+  assert.equal((await resolveRequest(request("/race/12"),archive,lookup)).status,301);
+  assert.equal(calls,0);
+  const missing = await resolveRequest(request("/rider/999/results"),archive,lookup);
+  assert.equal(missing.status,404);
+  assert.equal(missing.headers["X-Robots-Tag"],"noindex");
+  assert.equal(calls,1);
+  const fresh = await resolveRequest(request("/race/13"),archive,async () => Response.json({exists:true}));
+  assert.equal(fresh.status,200);
+  for (const failure of [async () => {throw new Error("offline")}, async () => new Response("",{status:500})]) {
+    const retry = await resolveRequest(request("/race/13"),archive,failure);
+    assert.equal(retry.status,503);
+    assert.ok(!retry.headers["X-Robots-Tag"]);
+  }
+});

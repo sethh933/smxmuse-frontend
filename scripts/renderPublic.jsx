@@ -73,7 +73,7 @@ function content(page, snapshot, groups, riders) {
   if (path.startsWith("/season/")) return <RoutePage pattern="/season/:sport/:year/:classId"><SeasonDashboard /></RoutePage>;
   if (path.startsWith("/race/")) return <Race page={page} groups={groups} riders={riders} />;
   if (path.startsWith("/rider/")) return <RiderProfileLoading initialSnapshot={snapshot} riderId={snapshot.riderId} suffix={path.split("/")[3]} />;
-  if (path === "/riders") return <CountriesPage initial={page.directory ? initialDirectory(JSON.parse(page.directory)) : {countries: page.countries, letters: [], groups: {}, featured: []}} />;
+  if (path === "/riders" || page.letter) return <CountriesPage initial={page.directory ? initialDirectory(JSON.parse(page.directory)) : {countries: page.countries, letters: [], groups: {}, featured: []}} />;
   if (path.startsWith("/riders/")) return (
     <div className="page-container" data-archive-preview="">
       <div className="country-header"><div className="country-header-text">

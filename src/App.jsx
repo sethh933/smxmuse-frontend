@@ -272,6 +272,7 @@ function RacePage() {
   const { raceid: raceParam } = useParams();
   const raceid = parseRaceId(raceParam);
   const [raceHeader, setRaceHeader] = useState(null);
+  const [headerError, setHeaderError] = useState(null);
   const [mainReady, setMainReady] = useState(false);
   const [mainEvent450, setMainEvent450] = useState([]);
   const [mainEvent250, setMainEvent250] = useState([]);
@@ -283,9 +284,15 @@ function RacePage() {
   // Fetch header (this determines SX vs MX)
   useEffect(() => {
     fetch(apiUrl(`/api/race-header?raceid=${raceid}`))
-      .then(res => res.json())
-      .then(data => { if (data?.SportID) setRaceHeader(data); })
-      .catch(err => console.error(err));
+      .then(res => {
+        if (!res.ok) throw new Error(String(res.status));
+        return res.json();
+      })
+      .then(data => {
+        if (!data?.SportID) throw new Error("Missing header");
+        setRaceHeader(data);
+      })
+      .catch(err => setHeaderError(err.message === "404" ? "missing" : "temporary"));
   }, [raceid]);
 
   useEffect(() => {
@@ -377,6 +384,14 @@ classes.sort((a, b) => order[a] - order[b]);
     sportId: raceHeader.SportID, city: raceHeader.City,
   });
   useArchiveUrl(raceHeader?.Year && (raceHeader.City || raceHeader.TrackName) ? racePath : null);
+  if (headerError === "missing") return <>
+    <Seo title="Race not found" path={"/race/" + raceParam} robots="noindex,follow" />
+    <p role="alert">Race not found. <Link to="/results">Browse race results</Link></p>
+  </>;
+  if (headerError) return <>
+    <ArchiveLoading />
+    <p role="alert">Race data is temporarily unavailable. <button onClick={() => window.location.reload()}>Try again</button></p>
+  </>;
   if (!raceHeader) return <ArchiveLoading><p>Loading...</p></ArchiveLoading>;
 
   const isSX = raceHeader.SportID === 1;
@@ -651,6 +666,7 @@ function App() {
             <Route path="/compare" element={<RiderComparison />} />
             <Route path="/track/:sport_id/:track_id" element={<TrackProfileRouteWrapper />} />
             <Route path="/riders" element={<CountriesPage />} />
+            <Route path="/riders/letter/:letter" element={<CountriesPage />} />
             <Route path="/riders/:country" element={<CountryPage />} />
             <Route path="/countries" element={<Navigate to="/riders" replace />} />
             <Route path="/countries/:country" element={<LegacyCountryRedirect />} />

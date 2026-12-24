@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { prepareLetter, useRiderDirectory } from "./useRiderDirectory";
 import Seo from "./SiteSeo";
 import { buildRiderPath } from "./seo";
@@ -61,24 +61,6 @@ const getCountryCode = (country) => {
 };
 
 function FeaturedRiders({ riders }) {
-  const [isMobileFeaturedLayout, setIsMobileFeaturedLayout] = useState(() =>
-    typeof window !== "undefined" ? window.innerWidth <= 640 : false
-  );
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia("(max-width: 640px)");
-    const handleChange = (event) => setIsMobileFeaturedLayout(event.matches);
-
-
-    if (mediaQuery.addEventListener) {
-      mediaQuery.addEventListener("change", handleChange);
-      return () => mediaQuery.removeEventListener("change", handleChange);
-    }
-
-    mediaQuery.addListener(handleChange);
-    return () => mediaQuery.removeListener(handleChange);
-  }, []);
-
   if (!riders.length) return null;
 
   return (
@@ -90,11 +72,7 @@ function FeaturedRiders({ riders }) {
 
       <div
         className="featured-riders-grid"
-        style={
-          isMobileFeaturedLayout
-            ? undefined
-            : { gridTemplateColumns: `repeat(${riders.length}, minmax(0, 1fr))` }
-        }
+        style={{ "--featured-count": riders.length }}
       >
         {riders.map((rider) => (
           <Link
@@ -117,9 +95,15 @@ function FeaturedRiders({ riders }) {
 }
 
 function CountriesPage({initial}) {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
+  const { letter: routeLetter } = useParams();
+  const navigate = useNavigate();
+  function switchView(params) {
+    const query = new URLSearchParams(params).toString();
+    navigate(query ? "/riders?" + query : "/riders");
+  }
   const view = searchParams.get("view") === "countries" ? "countries" : "lastname";
-  const requestedLetter = searchParams.get("letter")?.toUpperCase();
+  const requestedLetter = (searchParams.get("letter") || (routeLetter === "oe" ? "Ö" : routeLetter) || initial?.letter)?.toUpperCase();
   const {countries, featured: featuredRiders, riderCount, letters, groups, selectedLetter, error, retry} =
     useRiderDirectory(requestedLetter, view, initial);
   const rows = groups[selectedLetter];
@@ -140,9 +124,8 @@ function CountriesPage({initial}) {
     return () => cancelAnimationFrame(frame);
   }, [rows, selectedLetter, view]);
 
-  function selectLetter(letter) {
-    setSearchParams({ letter });
-  }
+  const activeLetter = view === "lastname" && /^[a-zö]$/i.test(requestedLetter || "")
+    ? requestedLetter : null;
 
   function rememberScroll() {
     if (selectedLetter) {
@@ -153,9 +136,9 @@ function CountriesPage({initial}) {
   return (
     <div className="page-container riders-hub">
       <Seo
-        title="Browse Riders"
+        title={activeLetter ? "Riders by last name - " + activeLetter : "Browse Riders"}
         description="Browse the full smxmuse rider archive by last name or country, including featured riders and country pages."
-        path="/riders"
+        path={activeLetter ? "/riders/letter/" + (activeLetter === "Ö" ? "oe" : activeLetter.toLowerCase()) : "/riders"}
       />
       <div className="riders-hub-header">
         <h1>Riders</h1>
@@ -166,7 +149,7 @@ function CountriesPage({initial}) {
         <button
           type="button"
           className={`rider-nav-button ${view === "lastname" ? "active" : ""}`}
-          onClick={() => setSearchParams(selectedLetter ? { letter: selectedLetter } : {})}
+          onClick={() => switchView(selectedLetter ? { letter: selectedLetter } : {})}
         >
           Last Name
         </button>
@@ -174,7 +157,7 @@ function CountriesPage({initial}) {
         <button
           type="button"
           className={`rider-nav-button ${view === "countries" ? "active" : ""}`}
-          onClick={() => setSearchParams({ view: "countries", ...(selectedLetter ? { letter: selectedLetter } : {}) })}
+          onClick={() => switchView({ view: "countries", ...(selectedLetter ? { letter: selectedLetter } : {}) })}
         >
           Countries
         </button>
@@ -193,14 +176,15 @@ function CountriesPage({initial}) {
 
           <div className="alphabet-nav">
             {letters.map((letter) => (
-              <span
+              <Link
                 key={letter}
+                to={"/riders/letter/" + (letter === "Ö" ? "oe" : letter.toLowerCase())}
+                style={{ textDecoration: "none" }}
                 className={`alphabet-letter ${selectedLetter === letter ? "active" : ""}`}
                 onMouseEnter={() => prepareLetter(letter)}
-                onClick={() => selectLetter(letter)}
               >
                 {letter}
-              </span>
+              </Link>
             ))}
           </div>
 

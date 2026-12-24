@@ -19,7 +19,7 @@ function update(data) {
 export function initialDirectory(data) {
   if (!data.letters?.length || !data.built) throw new Error("Incomplete directory");
   const {first, ...directory} = data;
-  return {...directory, groups: {[data.letters[0]]: unpackLetter(first)}};
+  return {...directory, groups: {[data.letter || data.letters[0]]: unpackLetter(first)}};
 }
 
 function initialize(data) {
