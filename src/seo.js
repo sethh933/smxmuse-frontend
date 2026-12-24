@@ -23,6 +23,11 @@ export function slugify(value) {
     .replace(/-{2,}/g, "-");
 }
 
+// Match the sitemap's NFKD + ASCII normalization without changing article URLs.
+function entitySlug(value) {
+  return slugify(String(value ?? "").normalize("NFKD").replace(/[^\x00-\x7f]/g, ""));
+}
+
 export function parseRiderId(riderParam) {
   if (riderParam === undefined || riderParam === null) {
     return "";
@@ -34,7 +39,7 @@ export function parseRiderId(riderParam) {
 
 export function buildRiderPath(riderId, fullName, suffix = "") {
   const id = String(riderId ?? "").trim();
-  const baseSlug = slugify(fullName);
+  const baseSlug = entitySlug(fullName);
   const slug = baseSlug ? `${baseSlug}-${id}` : id;
   const normalizedSuffix = suffix
     ? suffix.startsWith("/")
@@ -77,7 +82,7 @@ export function buildTrackPath(sportId, trackId, trackName) {
   const parsedSportId = parseSportParam(sportId);
   const resolvedSportId = sportCodeMap[parsedSportId] || String(sportId ?? "").trim();
   const resolvedTrackId = String(trackId ?? "").trim();
-  const trackSlug = slugify(trackName);
+  const trackSlug = entitySlug(trackName);
   const pathSegment = trackSlug ? `${trackSlug}-${resolvedTrackId}` : resolvedTrackId;
 
   return `/track/${resolvedSportId}/${pathSegment}`;
@@ -98,7 +103,7 @@ export function buildRacePath(raceId, trackName, year, options = {}) {
   const raceLabel = sportId === 1
     ? options.city || trackName
     : trackName || options.city;
-  const raceSlug = slugify([raceLabel, year].filter(Boolean).join("-"));
+  const raceSlug = entitySlug([raceLabel, year].filter(Boolean).join("-"));
   const pathSegment = raceSlug ? `${raceSlug}-${resolvedRaceId}` : resolvedRaceId;
 
   return `/race/${pathSegment}`;

@@ -1,3 +1,4 @@
+import { buildLegacyUrls } from "./legacyUrls.mjs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { buildRiderDirectory } from "./buildRiderDirectory.mjs";
@@ -271,5 +272,6 @@ try {
 
 console.log(`Prerendered ${uniquePages.size.toLocaleString("en-US")} routes plus a neutral SPA fallback.`);
 
+if (process.env.PRERENDER_SKIP_DYNAMIC !== "1") await buildLegacyUrls(distRoot, uniquePages, riders, apiBase);
 await verifyOutput(distRoot, stage);
 if (process.env.PRERENDER_SKIP_DYNAMIC !== "1") await import("./checkArchive.mjs");

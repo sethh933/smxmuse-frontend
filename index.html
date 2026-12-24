@@ -1,6 +1,14 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <script>
+      if (location.hostname === "www.smxmuse.com") {
+        const target = new URL(location.href);
+        target.hostname = "smxmuse.com";
+        target.protocol = "https:";
+        location.replace(target.href);
+      }
+    </script>
     <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-6GS3F1D5JC"></script>
 <script>

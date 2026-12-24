@@ -1,3 +1,4 @@
+import useArchiveUrl from "./useArchiveUrl";
 import ArchiveNavigation, { ArchiveLoading } from "./ArchiveNavigation";
 import AdminSession from "./AdminSession";
 import { RaceSectionProvider } from "./RaceSectionAvailability";
@@ -372,6 +373,10 @@ classes.sort((a, b) => order[a] - order[b]);
       .catch(err => console.error(err));
   }, [raceHeader, raceid]);
 
+  const racePath = raceHeader && buildRacePath(raceid, raceHeader.TrackName, raceHeader.Year, {
+    sportId: raceHeader.SportID, city: raceHeader.City,
+  });
+  useArchiveUrl(raceHeader?.Year && (raceHeader.City || raceHeader.TrackName) ? racePath : null);
   if (!raceHeader) return <ArchiveLoading><p>Loading...</p></ArchiveLoading>;
 
   const isSX = raceHeader.SportID === 1;
@@ -382,7 +387,7 @@ classes.sort((a, b) => order[a] - order[b]);
     (mxClasses.length > 0 && mxClasses.every((classId) => loadedOverallClasses.has(classId)));
   const sportLabel = isSX ? "Supercross" : isSMX ? "SMX" : isWMX ? "WMX" : "Motocross";
   const venueTypeLabel = raceHeader.Indoors === 1 ? "Indoor" : "Open air";
-  const raceDisplayName = isSX && raceHeader.City ? raceHeader.City : raceHeader.TrackName;
+  const raceDisplayName = raceHeader.RaceDisplayName || (isSX && raceHeader.City ? raceHeader.City : raceHeader.TrackName);
   const motocrossClassNames = [...mxClasses]
     .sort((a, b) => a - b)
     .map((classId) => ({ 1: "450", 2: "250", 3: "500" })[classId] || `Class ${classId}`);
@@ -403,10 +408,7 @@ classes.sort((a, b) => order[a] - order[b]);
       <Seo
         title={raceSeoTitle}
         description={`View round ${raceHeader.Round} results, race data, and class breakdowns from ${raceDisplayName} in the ${raceHeader.Year} ${sportLabel} season.`}
-        path={buildRacePath(raceid, raceHeader.TrackName, raceHeader.Year, {
-          sportId: raceHeader.SportID,
-          city: raceHeader.City
-        })}
+        path={racePath}
         type="article"
         jsonLd={{
           "@context": "https://schema.org",
@@ -426,10 +428,7 @@ classes.sort((a, b) => order[a] - order[b]);
               }
             }
           }),
-          url: buildAbsoluteUrl(buildRacePath(raceid, raceHeader.TrackName, raceHeader.Year, {
-            sportId: raceHeader.SportID,
-            city: raceHeader.City
-          }))
+          url: buildAbsoluteUrl(racePath)
         }}
       />
 

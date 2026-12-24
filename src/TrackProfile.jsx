@@ -1,3 +1,4 @@
+import useArchiveUrl from "./useArchiveUrl";
 import { ArchiveLoading } from "./ArchiveNavigation";
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
@@ -82,6 +83,9 @@ function TrackProfile() {
       });
   }, [trackId, selection]);
 
+  const loadedName = data?.race_winners?.[0]?.TrackName;
+  useArchiveUrl(loadedName && sportId && /^\d+$/.test(trackId)
+    ? buildTrackPath(sportParam, trackId, loadedName) : null);
   if (!data || !data.race_winners) {
     return <ArchiveLoading><div className="app-wrapper">Loading...</div></ArchiveLoading>;
   }

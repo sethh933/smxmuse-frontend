@@ -4,7 +4,7 @@ import { groupDirectory, letterFile, packLetter } from "../src/riderDirectory.js
 
 export async function buildRiderDirectory(root, apiBase, riders) {
   async function get(route) {
-    const response = await fetch(apiBase + route, {signal: AbortSignal.timeout(20000)});
+    const response = await fetch(apiBase + route, {signal: AbortSignal.timeout(45000)});
     if (!response.ok) throw new Error(route + " returned " + response.status);
     return response.json();
   }

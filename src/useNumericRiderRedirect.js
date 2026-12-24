@@ -7,6 +7,6 @@ export default function useNumericRiderRedirect(riderId, fullName) {
   const navigate = useNavigate();
   const destination = numericRiderDestination(location, riderId, fullName);
   useEffect(() => {
-    if (destination) navigate(destination, { replace: true });
-  }, [destination, navigate]);
+    if (destination) navigate(destination, { replace: true, state: location.state });
+  }, [destination, navigate, location.state]);
 }
