@@ -1,0 +1,68 @@
+.nl-admin-nav a { color:#c0c7d1; padding:8px 14px; border-radius:20px; font-weight:600; text-decoration:none; }
+.nl-admin-nav a.active { background:#27384e; color:#c9e4ff; }
+.nl {
+  max-width: 1360px; margin: 0 auto 60px; text-align: left; color: #f5f6fa;
+  --line: #363941; --hint: #b4bdce; --accent: #a7ccff;
+}
+.nl h1 { margin: 3px 0; text-align: left; font-size: clamp(26px,3vw,36px); letter-spacing: -.035em; }
+.nl small,.nl-info,.nl-actions span,.nl-inbox span { font-size: 13px; color: var(--hint); }
+.nl > .nl-line small { letter-spacing: .18em; font-weight: 700; color: var(--accent); }
+.nl-line,.nl-actions,.nl-filters,.nl-toggle { display:flex; gap: 12px; align-items:center; justify-content:space-between; flex-wrap: wrap; }
+.nl input,.nl textarea,.nl select,.nl button {
+  font: inherit; font-size: 14px; background: #121316; border: 1px solid var(--line); color: white;
+  border-radius: 10px; padding: 11px 12px; margin:0; max-width:100%; min-width:0; color-scheme:dark;
+}
+.nl input,.nl textarea,.nl select { width:100%; line-height:1.5; }
+.nl textarea { resize:vertical; }
+.nl button { cursor:pointer; font-weight:600; background:#25272d; }
+.nl button:hover:not(:disabled) { border-color:#88baff; }
+.nl :focus-visible { outline:2px solid #91c2ff; outline-offset:2px; }
+.nl :disabled { opacity:.55; cursor:default; }
+.nl button.nl-save { border-radius:24px; background:#f5f6fb; color:#111; padding:12px 23px; }
+.nl a { color:var(--accent); font-size:14px; }
+.nl-selectors,.nl-editor,.nl-preview {
+  min-width:0; border:1px solid var(--line); border-radius:19px; padding:20px; background:#1e2025;
+}
+.nl-selectors { display:grid; grid-template-columns: .6fr 1fr 2fr 1.35fr; gap:14px; margin:20px 0; }
+.nl-selectors label,.nl-field { display:grid; gap:7px; min-width:0; font-size:14px; font-weight:600; color:#d6dbe6; }
+.nl label :is(input,textarea,select) { font-weight:400; }
+.nl-layout { display:grid; grid-template-columns:minmax(340px, .83fr) minmax(0,1.17fr); gap:20px; align-items:start; }
+.nl-editor { display:grid; gap:17px; }
+.nl-editor > .nl-line button { font-size:12px; background:none; padding:6px 9px; }
+.nl-tabs { display:flex; padding:4px; gap:3px; background:#131418; border-radius:13px; }
+.nl-tabs button { flex:1; padding:8px; background:none; border-color:transparent; color:var(--hint); }
+.nl button[aria-pressed=true] { background:#27384e; color:#daebff; border-color:#507cb2; }
+.nl-preview { position:sticky; top:12px; background:#101114; }
+.nl-inbox { padding:13px 0; display:grid; overflow-wrap:anywhere; gap:4px; }
+.nl iframe { display:block; background:#0c0c0c; width:100%; height:clamp(420px,calc(100dvh - 175px),1200px); border:0; margin:auto; border-radius:12px; }
+.nl-toggle { padding:12px 0; border-bottom:1px solid var(--line); }
+.nl-toggle input { width:20px; height:20px; accent-color:#91c2ff; }
+.nl-options { display:grid; gap:10px; max-height:65vh; overflow:auto; padding:4px; }
+.nl-options button { display:grid; text-align:left; gap:4px; line-height:1.5; font-weight:400; }
+.nl-options strong { font-size:17px; }
+.nl-options small { color:var(--accent); }
+.nl-filters { display:grid; grid-template-columns: 1fr 136px; }
+.nl-info { margin:0; }
+.nl [role=alert] { color:#ffb1b1; }
+.nl-delivery { display:grid; gap:13px; overflow-wrap:anywhere; }
+.nl-delivery hr { width:100%; margin:4px 0; border:none; border-top:1px solid var(--line); }
+.nl-delivery summary { cursor:pointer; color:var(--accent); font-size:14px; }
+.nl-delivery details label { margin:12px 0; }
+.nl-delivery [role=status],.nl-delivery b { color:#9cdebe; }
+.nl-editor > .nl-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
+.nl-editor > .nl-tabs button { font-size:13px; padding:9px 2px; }
+@media(max-width:410px){.nl-editor > .nl-tabs{grid-template-columns:1fr 1fr}}
+@media(max-width:920px) {
+  .nl-layout { grid-template-columns:1fr; }
+  .nl-selectors { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .nl-preview { position:static; }
+}
+@media(max-width:560px) {
+  .nl-selectors,.nl-editor,.nl-preview { padding:12px; }
+  .nl-selectors { grid-template-columns:1fr 1.45fr; gap:10px; }
+  .nl-selectors label:nth-child(n+3) { grid-column:1/-1; }
+  .nl-tabs button { padding:7px; }
+  .nl-preview { margin:0 -10px; }
+  .nl input,.nl textarea,.nl select { font-size:16px; }
+  .nl-filters { grid-template-columns:1fr; }
+}

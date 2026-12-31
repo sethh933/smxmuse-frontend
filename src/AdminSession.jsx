@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Outlet } from "react-router-dom";
+import { NavLink, Outlet } from "react-router-dom";
 import { adminFetch, sessionPath } from "./adminFetch";
 
 export default function AdminSession() {
@@ -89,8 +89,10 @@ export default function AdminSession() {
   if (state === "checking") return <p role="status">Checking admin session…</p>;
   return <>
     {state === "active" ? (
-      <div className="notes-admin-filter-buttons" style={{ justifyContent: "flex-end", padding: "1rem" }}>
+      <div className="notes-admin-filter-buttons nl-admin-nav" style={{ justifyContent: "flex-end", padding: "1rem" }}>
         {error && <span role="alert">{error}</span>}
+        <NavLink to="/admin/news">News</NavLink>
+        <NavLink to="/admin/newsletter">Newsletter</NavLink>
         <button type="button" disabled={busy} onClick={signOut}>Sign out</button>
       </div>
     ) : (

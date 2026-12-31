@@ -42,6 +42,7 @@ import LandingPage from "./LandingPage";
 import AboutPage from "./AboutPage";
 import { NotesAdminListPage, NotesAdminPreviewPage } from "./NotesAdminListPage";
 import NotesAdminPage from "./NotesAdminPage";
+import NewsletterAdmin from "./NewsletterAdmin";
 import GeneralArticlePage from "./GeneralArticlePage";
 import { NotePostPage, NotesIndexPage } from "./NotesPage";
 import { apiUrl } from "./api";
@@ -643,6 +644,7 @@ function App() {
           <Route path="/notes" element={<LegacyNoteRedirect />} />
           <Route path="/notes/:slug" element={<LegacyNoteRedirect />} />
           <Route element={<AdminSession />}>
+            <Route path="/admin/newsletter" element={<NewsletterAdmin />} />
             <Route path="/admin/news" element={<NotesAdminListPage />} />
             <Route path="/admin/news/preview/:slug" element={<NotesAdminPreviewPage />} />
             <Route path="/admin/news/edit/:slug" element={<NotesAdminPage />} />
