@@ -1,5 +1,3 @@
-.nl-admin-nav a { color:#c0c7d1; padding:8px 14px; border-radius:20px; font-weight:600; text-decoration:none; }
-.nl-admin-nav a.active { background:#27384e; color:#c9e4ff; }
 .nl {
   max-width: 1360px; margin: 0 auto 60px; text-align: left; color: #f5f6fa;
   --line: #363941; --hint: #b4bdce; --accent: #a7ccff;

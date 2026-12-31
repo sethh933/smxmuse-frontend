@@ -1,6 +1,6 @@
 import useArchiveUrl from "./useArchiveUrl";
 import ArchiveNavigation, { ArchiveLoading } from "./ArchiveNavigation";
-import AdminSession from "./AdminSession";
+import AdminSession, { AdminDashboard } from "./AdminSession";
 import { RaceSectionProvider } from "./RaceSectionAvailability";
 import { useRaceSections } from "./raceSections";
 import './App.css';
@@ -644,6 +644,7 @@ function App() {
           <Route path="/notes" element={<LegacyNoteRedirect />} />
           <Route path="/notes/:slug" element={<LegacyNoteRedirect />} />
           <Route element={<AdminSession />}>
+            <Route path="/admin" element={<AdminDashboard />} />
             <Route path="/admin/newsletter" element={<NewsletterAdmin />} />
             <Route path="/admin/news" element={<NotesAdminListPage />} />
             <Route path="/admin/news/preview/:slug" element={<NotesAdminPreviewPage />} />

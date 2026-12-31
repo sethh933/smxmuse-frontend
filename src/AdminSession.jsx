@@ -1,6 +1,35 @@
 import { useEffect, useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet } from "react-router-dom";
 import { adminFetch, sessionPath } from "./adminFetch";
+import Seo from "./SiteSeo";
+import "./styles/admin.css";
+
+const tools = [
+  { name: "News", path: "/admin/news", description: "Write race recaps, edit articles and publish news.",
+    icon: "M4 3h14v16a2 2 0 0 0 4 0V8h-4M4 3v16a2 2 0 0 0 2 2h14M8 7h6M8 11h6M8 15h3" },
+  { name: "Newsletter", path: "/admin/newsletter", description: "Build Smxmuse Weekly, preview drafts and send test emails.",
+    icon: "M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM2 6l10 7L22 6" },
+];
+
+export function AdminDashboard() {
+  return <section className="admin-home">
+    <Seo title="Admin dashboard" path="/admin" description="Manage Smxmuse content." robots="noindex,nofollow" />
+    <h1>Admin dashboard</h1>
+    <div className="admin-tools">
+      {tools.map(({ name, path, icon, description }) => (
+        <Link key={path} to={path} className="admin-tool">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+            <path d={icon} />
+          </svg>
+          <h2>{name}</h2>
+          <p>{description}</p>
+          <span>Manage {name} <b aria-hidden="true">&rarr;</b></span>
+        </Link>
+      ))}
+    </div>
+  </section>;
+}
 
 export default function AdminSession() {
   const [state, setState] = useState("checking");
@@ -89,16 +118,17 @@ export default function AdminSession() {
   if (state === "checking") return <p role="status">Checking admin session…</p>;
   return <>
     {state === "active" ? (
-      <div className="notes-admin-filter-buttons nl-admin-nav" style={{ justifyContent: "flex-end", padding: "1rem" }}>
-        {error && <span role="alert">{error}</span>}
-        <NavLink to="/admin/news">News</NavLink>
-        <NavLink to="/admin/newsletter">Newsletter</NavLink>
+      <nav aria-label="Admin" className="admin-tabs">
+        <NavLink end to="/admin">Dashboard</NavLink>
+        {tools.map(({ name, path }) => <NavLink key={path} to={path}>{name}</NavLink>)}
         <button type="button" disabled={busy} onClick={signOut}>Sign out</button>
-      </div>
+        {error && <span role="alert">{error}</span>}
+      </nav>
     ) : (
       <div className="notes-page" style={{ maxWidth: 480 }}>
         <form className="notes-admin-panel" onSubmit={signIn}>
-          <h1>News admin</h1>
+          <Seo title="Admin sign in" path="/admin" description="Sign in to Smxmuse." robots="noindex,nofollow" />
+          <h1>Smxmuse admin</h1>
           {state === "expired" && <p>Your session ended. Sign in again, then retry your last action.</p>}
           <label>Admin token
             <input name="token" type="password" autoComplete="current-password" required disabled={busy} />
